@@ -37,7 +37,8 @@ import lustre/element/html
 import lustre/event
 import youid/uuid.{type Uuid}
 
-const choice_button_class = "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-medium "
+const choice_button_class =
+  "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-medium "
   <> "focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-wait"
 
 // Types

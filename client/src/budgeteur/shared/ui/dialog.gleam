@@ -13,7 +13,8 @@ import lustre/event
 /// Classes for the `<dialog>` element of `dialog`. On a phone the dialog
 /// leaves a margin at each side, so it reads as a dialog over the page, and
 /// pads less, so its fields keep their width.
-const dialog_class = "mx-auto my-auto w-[calc(100%-2rem)] max-w-md rounded-lg border border-border bg-surface p-4 text-fg shadow-xl backdrop:bg-backdrop/50 sm:p-6"
+const dialog_class =
+  "mx-auto my-auto w-[calc(100%-2rem)] max-w-md rounded-lg border border-border bg-surface p-4 text-fg shadow-xl backdrop:bg-backdrop/50 sm:p-6"
 
 /// Define the `<modal-dialog>` custom element that `dialog` renders. Call once
 /// before the app starts.

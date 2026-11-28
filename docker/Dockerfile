@@ -11,7 +11,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Gleam
-ARG GLEAM_VERSION=1.18.0
+ARG GLEAM_VERSION=1.19.2
 
 RUN curl -fsSL https://github.com/gleam-lang/gleam/releases/download/v${GLEAM_VERSION}/gleam-v${GLEAM_VERSION}-x86_64-unknown-linux-musl.tar.gz \
     | tar -xz -C /usr/local/bin
