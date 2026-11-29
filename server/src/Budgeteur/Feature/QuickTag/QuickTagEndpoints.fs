@@ -9,7 +9,7 @@ module QuickTagEndpoints =
     open Budgeteur.Data.Db
 
     let all (queryContext : QueryContextFactory) = [
-        GET [ ReadQueue.endpoint queryContext ]
+        QUERY [ ReadQueue.endpoint queryContext ]
         POST [ ApproveSuggestion.endpoint queryContext ]
         PUT [
             QuickTagTransaction.endpoint queryContext

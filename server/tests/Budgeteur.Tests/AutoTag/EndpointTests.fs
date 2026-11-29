@@ -8,6 +8,7 @@ module EndpointTests =
     open Expecto
 
     open Budgeteur.Domain.Categorisation
+    open Budgeteur.Domain.Rule
     open Budgeteur.Domain.Tag
     open Budgeteur.Feature.AutoTag
     open Budgeteur.Feature.Rule
@@ -27,8 +28,7 @@ module EndpointTests =
         async {
             let request : CreateRule.CreateRuleRequest = {
                 Pattern = pattern
-                Target = "Tag"
-                TagId = Some tagId
+                Target = RuleTarget.Tag tagId
             }
 
             let! response =

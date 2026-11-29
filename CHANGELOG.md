@@ -12,6 +12,9 @@ and this project adheres to
 
 - Change import toast timeout to 30 seconds.
 - Upgrade the server to .NET 11.
+- Read the transaction search and the quick tagging queue with the `QUERY` HTTP
+  method. A reverse proxy must pass `QUERY` through; nginx and Caddy do by
+  default.
 
 ## [1.0.0] - 2026-10-22
 

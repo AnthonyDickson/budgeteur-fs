@@ -55,7 +55,7 @@ fn update(model: quick_tagging_page.Model, msg: quick_tagging_page.Msg) {
 }
 
 fn queue_url() -> String {
-  api_route.to_string(api_route.GetQuickTagQueue([]))
+  api_route.to_string(api_route.QuickTagQueue)
 }
 
 fn tags_url() -> String {
@@ -319,8 +319,10 @@ pub fn choosing_a_suggestion_count_filters_the_queue_test() {
 
   model.filter |> should.equal(Some(queue.TransferTarget))
   model.queue |> should.equal(Loading)
-  let assert effect.HttpRequest(method: http_effect.Get, url:, ..) = effect
-  url |> should.equal("/api/quick-tag?target=Transfer")
+  let assert effect.HttpRequest(method: http_effect.Query, url:, body:, ..) =
+    effect
+  url |> should.equal("/api/quick-tag")
+  body |> should.equal("{\"target\":\"Transfer\"}")
 }
 
 /// A page filtered to transfers, with the filtered batch loaded.
@@ -373,8 +375,10 @@ pub fn approving_sends_the_undecided_rows_and_fetches_again_test() {
     )
   model.approving |> should.be_false
   model.filter |> should.equal(Some(queue.TransferTarget))
-  let assert effect.HttpRequest(method: http_effect.Get, url:, ..) = effect
-  url |> should.equal("/api/quick-tag?target=Transfer")
+  let assert effect.HttpRequest(method: http_effect.Query, url:, body:, ..) =
+    effect
+  url |> should.equal("/api/quick-tag")
+  body |> should.equal("{\"target\":\"Transfer\"}")
   let assert Some(out_msg.PageRequestedToast(level: toast.Success, ..)) =
     out_msg
 

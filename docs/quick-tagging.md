@@ -194,11 +194,11 @@ Categorisation, source, manual tag, and rule tag are defined in
 ### 6. Quick tagging is its own slice
 
 - **Decision**: `Feature/QuickTag/` owns five endpoints, one file each:
-  - `GET /api/quick-tag` returning the batch, newest first, with the total in
+  - `QUERY /api/quick-tag` returning the batch, newest first, with the total in
     the queue. Each entry has the transaction's id, date, description, amount,
     account name, and optional suggestion. The response also carries the
-    suggestion counts, and the request takes an optional target and tag id to
-    filter by ([transfer rules](transfer-rules.md) decision 9).
+    suggestion counts, and the request body takes an optional target to filter
+    by ([transfer rules](transfer-rules.md) decision 9).
   - `PUT /api/quick-tag/{transactionId}` with a required tag id and a required
     flag saying whether the tag was the row's suggestion, returning `204`. A tag
     the user does not have is `400`, whether it is missing or another user's.
@@ -207,14 +207,13 @@ Categorisation, source, manual tag, and rule tag are defined in
   - `PUT /api/quick-tag/{transactionId}/transfer` marking the transaction as a
     transfer, which removes it from the queue, returning `204`. Its body is the
     same suggestion flag.
-  - `POST /api/quick-tag/approvals` with a target, an optional tag id, and at
-    most a batch of transaction ids, applying the tag or transfer to those still
-    in the queue and returning how many changed
-    ([transfer rules](transfer-rules.md) decision 7). An id the user does not
-    have fails the whole request with `404`; one categorised elsewhere is
-    skipped. A choice flagged as the suggestion, or approved, records the
-    `Accepted` source, otherwise `Manual` ([transfer rules](transfer-rules.md)
-    decision 6).
+  - `POST /api/quick-tag/approvals` with a target and at most a batch of
+    transaction ids, applying the tag or transfer to those still in the queue
+    and returning how many changed ([transfer rules](transfer-rules.md) decision
+    7). An id the user does not have fails the whole request with `404`; one
+    categorised elsewhere is skipped. A choice flagged as the suggestion, or
+    approved, records the `Accepted` source, otherwise `Manual`
+    ([transfer rules](transfer-rules.md) decision 6).
 
   For every write, an unknown transaction, or another user's, is `404`, checked
   before the write. Each is idempotent, and each single-row write replaces any
@@ -224,8 +223,8 @@ Categorisation, source, manual tag, and rule tag are defined in
 - **Why**: quick tagging is a categorisation workflow, like auto-tagging, and
   auto-tagging decision 8 placed such workflows in their own slices writing
   categorisations through `Data/`. An operation per choice keeps the request
-  bodies free of a null that means "dismiss" or "transfer", and the OpenAPI
-  document cannot describe a union with fields ([openapi](openapi.md)).
+  bodies free of a null that means "dismiss" or "transfer", and each choice is
+  its own operation in the OpenAPI document.
 - **Goal**: quick tagging changes for one reason, and categorisations are still
   written one way.
 

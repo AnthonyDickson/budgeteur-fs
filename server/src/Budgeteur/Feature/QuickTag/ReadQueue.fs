@@ -3,16 +3,18 @@ namespace Budgeteur.Feature.QuickTag
 open System
 
 open Budgeteur.Domain.Rule
-open Budgeteur.Shared.OpenApi
+
+/// <summary>Which part of the queue to read.</summary>
+type ReadQueueRequest = {
+    /// <summary>Only transactions suggested this categorisation, and their
+    /// total. The whole queue when absent.</summary>
+    Target : RuleTarget option
+}
 
 /// <summary>What a rule suggests for a queued transaction.</summary>
 type SuggestionResponse = {
     /// <summary>The suggested categorisation: a tag, or a transfer.</summary>
-    [<SchemaHint.Enum(typeof<RuleTarget>)>]
-    Target : string
-
-    /// <summary>The suggested tag. Absent for a transfer.</summary>
-    TagId : Guid option
+    Target : RuleTarget
 
     /// <summary>The pattern of the rule that suggests it.</summary>
     Pattern : string
@@ -43,11 +45,7 @@ type QueuedTransactionResponse = {
 /// categorisation.</summary>
 type SuggestionCountResponse = {
     /// <summary>The suggested categorisation: a tag, or a transfer.</summary>
-    [<SchemaHint.Enum(typeof<RuleTarget>)>]
-    Target : string
-
-    /// <summary>The suggested tag. Absent for a transfer.</summary>
-    TagId : Guid option
+    Target : RuleTarget
 
     Count : int
 }
@@ -160,43 +158,8 @@ module ReadQueue =
             return rows |> Seq.map TagCodec.fromRow |> List.ofSeq
         }
 
-    let private queryParam (ctx : HttpContext) (name : string) =
-        match ctx.Request.Query.TryGetValue name with
-        | true, values when not (String.IsNullOrWhiteSpace (string values)) ->
-            Some (string values)
-        | _ -> None
-
-    /// <summary>The optional filter: a target and, for a tag, its id,
-    /// validated as for rules.</summary>
-    let private parseFilter (ctx : HttpContext) =
-        match queryParam ctx "target", queryParam ctx "tagId" with
-        | None, None -> Ok None
-        | None, Some _ ->
-            Error (
-                ValidationFailed "The query parameter 'tagId' needs a 'target'"
-            )
-        | Some target, tagId ->
-            result {
-                let! tagId =
-                    match tagId with
-                    | None -> Ok None
-                    | Some tagId ->
-                        match Guid.TryParse tagId with
-                        | true, tagId -> Ok (Some tagId)
-                        | false, _ ->
-                            Error (
-                                ValidationFailed
-                                    $"The query parameter 'tagId' must be a \
-                                    GUID, got '{tagId}'"
-                            )
-
-                let! target = RuleTarget.create target tagId
-                return Some target
-            }
-
     let private suggestionResponse (suggestion : Suggestion) = {
-        Target = RuleTarget.kind suggestion.Target
-        TagId = RuleTarget.tagId suggestion.Target
+        Target = suggestion.Target
         Pattern = RulePattern.value suggestion.Pattern
     }
 
@@ -219,7 +182,7 @@ module ReadQueue =
             taskResult {
                 let log = RequestLog.fromContext ctx
                 let! userId = Auth.getUserId ctx
-                let! filter = parseFilter ctx
+                let! (req : ReadQueueRequest) = Json.read ctx
 
                 let! queued, rules, tags =
                     task {
@@ -236,7 +199,7 @@ module ReadQueue =
                         tags
                         (fun (transaction : Transaction, _) ->
                             transaction.Description)
-                        filter
+                        req.Target
                         queued
 
                 log.Info (
@@ -252,9 +215,7 @@ module ReadQueue =
                         Suggestions =
                             read.Counts
                             |> List.map (fun (target, count) -> {
-                                SuggestionCountResponse.Target =
-                                    RuleTarget.kind target
-                                TagId = RuleTarget.tagId target
+                                SuggestionCountResponse.Target = target
                                 Count = count
                             })
                     }
@@ -272,28 +233,6 @@ module ReadQueue =
             it, and their total. \
             Transfers have a categorisation, so they are not in the queue."
 
-        let parameter name description =
-            OpenApiParameter (
-                Name = name,
-                In = Nullable ParameterLocation.Query,
-                Required = false,
-                Description = description,
-                Schema = OpenApiSchema (Type = Nullable JsonSchemaType.String)
-            )
-            :> IOpenApiParameter
-
-        op.Parameters <-
-            ResizeArray [
-                parameter
-                    "target"
-                    "Only transactions suggested this categorisation: Tag or \
-                    Transfer."
-                parameter
-                    "tagId"
-                    "The suggested tag, required with the Tag target and \
-                    rejected with Transfer."
-            ]
-
         op.Tags <- HashSet [ OpenApiTagReference "Quick tagging" ]
 
         Task.CompletedTask
@@ -302,6 +241,7 @@ module ReadQueue =
         route Path (handler queryContext)
         |> addOpenApi (
             OpenApiConfig (
+                requestBody = RequestBody typeof<ReadQueueRequest>,
                 responseBodies = [|
                     ResponseBody typeof<QueueResponse>
                     ResponseBody (typeof<ApiError>, statusCode = 400)

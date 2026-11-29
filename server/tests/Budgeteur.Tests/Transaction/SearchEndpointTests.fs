@@ -31,8 +31,8 @@ module SearchEndpointTests =
             From = None
             To = None
         }
-        Account = { State = "Any"; Id = None }
-        Tag = { State = "Any"; Id = None }
+        Account = AccountCriterion.Any
+        Tag = TagCriterion.Any
         Amount = {
             Direction = Direction.Any
             Minimum = None
@@ -85,7 +85,7 @@ module SearchEndpointTests =
             Cursor = cursor
         }
 
-        TestHttp.postJson client SearchTransactions.Path request
+        TestHttp.queryJson client SearchTransactions.Path request
         |> Async.AwaitTask
 
     let private searchPage
@@ -240,7 +240,7 @@ module SearchEndpointTests =
                 let! oneAccount =
                     search app.Client {
                         anyCriteria with
-                            Account = { State = "Account"; Id = Some savings }
+                            Account = AccountCriterion.Account savings
                     }
 
                 Expect.equal oneAccount [ "Savings" ] "one account"
@@ -248,7 +248,7 @@ module SearchEndpointTests =
                 let! noAccount =
                     search app.Client {
                         anyCriteria with
-                            Account = { State = "NoAccount"; Id = None }
+                            Account = AccountCriterion.NoAccount
                     }
 
                 Expect.equal noAccount [ "Cash" ] "no account"
@@ -295,32 +295,29 @@ module SearchEndpointTests =
 
                 Expect.isTrue dismiss.IsSuccessStatusCode "dismiss"
 
-                let byTag state id =
-                    searchSorted app.Client {
-                        anyCriteria with
-                            Tag = { State = state; Id = id }
-                    }
+                let byTag criterion =
+                    searchSorted app.Client { anyCriteria with Tag = criterion }
 
-                let! oneTag = byTag "Tag" (Some fuel)
+                let! oneTag = byTag (TagCriterion.Tag fuel)
                 Expect.equal oneTag [ "Fuel" ] "one tag"
 
-                let! withoutTag = byTag "WithoutTag" None
+                let! withoutTag = byTag TagCriterion.WithoutTag
 
                 Expect.equal
                     withoutTag
                     [ "Dismissed"; "Untagged" ]
                     "without a tag"
 
-                let! untagged = byTag "Untagged" None
+                let! untagged = byTag TagCriterion.Untagged
                 Expect.equal untagged [ "Untagged" ] "untagged"
 
-                let! dismissed = byTag "Dismissed" None
+                let! dismissed = byTag TagCriterion.Dismissed
                 Expect.equal dismissed [ "Dismissed" ] "dismissed"
 
-                let! transfer = byTag "Transfer" None
+                let! transfer = byTag TagCriterion.Transfer
                 Expect.equal transfer [ "Transfer" ] "transfer"
 
-                let! unknown = byTag "Tag" (Some (Guid.CreateVersion7 ()))
+                let! unknown = byTag (TagCriterion.Tag (Guid.CreateVersion7 ()))
                 Expect.isEmpty unknown "an unknown tag matches nothing"
             }
 

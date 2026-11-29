@@ -16,8 +16,8 @@ module SearchTests =
             From = None
             To = None
         }
-        Account = { State = "Any"; Id = None }
-        Tag = { State = "Any"; Id = None }
+        Account = AccountCriterion.Any
+        Tag = TagCriterion.Any
         Amount = {
             Direction = Direction.Any
             Minimum = None
@@ -228,65 +228,6 @@ module SearchTests =
                 }
                 |> expectInvalid [ "Only custom dates" ]
 
-            testCase "account states take an id only for one account"
-            <| fun () ->
-                let id = Guid.CreateVersion7 ()
-
-                let account state id = {
-                    anyCriteria with
-                        Account = { State = state; Id = id }
-                }
-
-                Expect.equal
-                    (validSearch (request (account "Account" (Some id))))
-                        .Account
-                    (AccountCriterion.Account id)
-                    "one account"
-
-                Expect.equal
-                    (validSearch (request (account "NoAccount" None))).Account
-                    AccountCriterion.NoAccount
-                    "no account"
-
-                request (account "Account" None)
-                |> expectInvalid [ "needs an id" ]
-
-                request (account "NoAccount" (Some id))
-                |> expectInvalid [ "takes no id" ]
-
-                request (account "Savings" None) |> expectInvalid [ "Savings" ]
-
-            testCase "tag states take an id only for one tag"
-            <| fun () ->
-                let id = Guid.CreateVersion7 ()
-
-                let tag state id = {
-                    anyCriteria with
-                        Tag = { State = state; Id = id }
-                }
-
-                Expect.equal
-                    (validSearch (request (tag "Tag" (Some id)))).Tag
-                    (TagCriterion.Tag id)
-                    "one tag"
-
-                for state, criterion in
-                    [
-                        "WithoutTag", TagCriterion.WithoutTag
-                        "Untagged", TagCriterion.Untagged
-                        "Dismissed", TagCriterion.Dismissed
-                        "Transfer", TagCriterion.Transfer
-                    ] do
-                    Expect.equal
-                        (validSearch (request (tag state None))).Tag
-                        criterion
-                        state
-
-                request (tag "Tag" None) |> expectInvalid [ "needs an id" ]
-
-                request (tag "Untagged" (Some id))
-                |> expectInvalid [ "takes no id" ]
-
             testCase "sizes are money"
             <| fun () ->
                 let search =
@@ -315,9 +256,16 @@ module SearchTests =
             <| fun () ->
                 request {
                     amount Direction.Any (Some -1m) None with
-                        Account = { State = "Account"; Id = None }
+                        Dates = {
+                            Preset = DatePreset.AnyTime
+                            From = date 2026 1 1
+                            To = None
+                        }
                 }
-                |> expectInvalid [ "minimum cannot be negative"; "needs an id" ]
+                |> expectInvalid [
+                    "Only custom dates"
+                    "minimum cannot be negative"
+                ]
 
             testCase "a cursor round trips"
             <| fun () ->

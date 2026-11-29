@@ -113,25 +113,6 @@ type SearchDatesRequest = {
     To : DateOnly option
 }
 
-/// <summary>The account criterion.</summary>
-type SearchAccountRequest = {
-    [<SchemaHint.Enum(typeof<AccountCriterion>)>]
-    State : string
-
-    /// <summary>The account's id, for the state <c>Account</c> only.</summary>
-    Id : Guid option
-}
-
-/// <summary>The tag criterion.</summary>
-type SearchTagRequest = {
-    /// <summary><c>WithoutTag</c> is untagged or dismissed.</summary>
-    [<SchemaHint.Enum(typeof<TagCriterion>)>]
-    State : string
-
-    /// <summary>The tag's id, for the state <c>Tag</c> only.</summary>
-    Id : Guid option
-}
-
 /// <summary>The amount criterion: a direction and a range of sizes.</summary>
 type SearchAmountRequest = {
     /// <summary><c>Credit</c> is a positive amount and <c>Debit</c> a negative
@@ -154,8 +135,11 @@ type SearchCriteriaRequest = {
     Text : string
 
     Dates : SearchDatesRequest
-    Account : SearchAccountRequest
-    Tag : SearchTagRequest
+    Account : AccountCriterion
+
+    /// <summary><c>WithoutTag</c> is untagged or dismissed.</summary>
+    Tag : TagCriterion
+
     Amount : SearchAmountRequest
 }
 
@@ -234,57 +218,6 @@ module TransactionSearch =
 
     /// <summary>Parse a criterion's state and id together: the states that
     /// take no id, and the one that needs an id.</summary>
-    let private stateWithId
-        (name : string)
-        (states : (string * 'Criterion) list)
-        (idState : string, withId : Guid -> 'Criterion)
-        (state : string)
-        (id : Guid option)
-        =
-        match List.tryFind (fst >> (=) state) states, id with
-        | Some (_, criterion), None -> Ok criterion
-        | Some _, Some _ ->
-            Error (ValidationFailed $"The {name} state {state} takes no id")
-        | None, Some id when state = idState -> Ok (withId id)
-        | None, None when state = idState ->
-            Error (ValidationFailed $"The {name} state {idState} needs an id")
-        | None, _ ->
-            let expected =
-                List.map fst states @ [ idState ]
-                |> List.map (sprintf "\"%s\"")
-                |> String.concat ", "
-
-            Error (
-                ValidationFailed
-                    $"\"{state}\" is not a valid {name} state, expecting one \
-                    of {expected}."
-            )
-
-    let private account (req : SearchAccountRequest) =
-        stateWithId
-            "account"
-            [
-                "Any", AccountCriterion.Any
-                "NoAccount", AccountCriterion.NoAccount
-            ]
-            ("Account", AccountCriterion.Account)
-            req.State
-            req.Id
-
-    let private tag (req : SearchTagRequest) =
-        stateWithId
-            "tag"
-            [
-                "Any", TagCriterion.Any
-                "WithoutTag", TagCriterion.WithoutTag
-                "Untagged", TagCriterion.Untagged
-                "Dismissed", TagCriterion.Dismissed
-                "Transfer", TagCriterion.Transfer
-            ]
-            ("Tag", TagCriterion.Tag)
-            req.State
-            req.Id
-
     /// <summary>A size is money: non-negative, with at most two decimal
     /// places.</summary>
     let private size (name : string) (value : decimal) =
@@ -323,8 +256,6 @@ module TransactionSearch =
         validation {
             let! text = text req.Criteria.Text
             and! from, ``to`` = dates req.Today req.Criteria.Dates
-            and! account = account req.Criteria.Account
-            and! tag = tag req.Criteria.Tag
             and! minimum, maximum = sizes req.Criteria.Amount
             and! cursor = req.Cursor |> Option.traverseResult Cursor.parse
 
@@ -332,8 +263,8 @@ module TransactionSearch =
                 Text = text
                 From = from
                 To = ``to``
-                Account = account
-                Tag = tag
+                Account = req.Criteria.Account
+                Tag = req.Criteria.Tag
                 Direction = req.Criteria.Amount.Direction
                 Minimum = minimum
                 Maximum = maximum

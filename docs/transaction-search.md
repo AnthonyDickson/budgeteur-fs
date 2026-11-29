@@ -118,14 +118,15 @@ Categorisation, untagged, dismissed, transfer, and without a tag are defined in
     transfer, or one of the user's tags, grouped into expense and income tags,
     each by name.
 
-  Both are native selects. The request carries each as a state and an optional
-  id, validated together: an id with a state that takes none, or a missing id,
-  is `400`. An id the user does not have matches nothing, because every query is
-  scoped to the user; search writes nothing, so there is no existence check.
+  Both are native selects. The request carries each as its union: a case with no
+  id is its name, and one account or tag is an object naming the case with its
+  id, which is required. An id the user does not have matches nothing, because
+  every query is scoped to the user; search writes nothing, so there is no
+  existence check.
 - **Why**: native selects work with Vimium and on phones with no custom
   controls. The categorisation states are the ones the user already acts on in
-  quick tagging. The request avoids a union with fields, which the OpenAPI
-  document cannot describe ([openapi](openapi.md)).
+  quick tagging. A union cannot carry an id with a state that takes none, so
+  there is no pair to validate ([openapi](openapi.md#unions)).
 - **Rejected**: filtering by tag source (manual or rule). Auditing rules is not
   a goal of this feature.
 - **Goal**: every way a transaction is categorised can be searched for.
@@ -169,9 +170,9 @@ Categorisation, untagged, dismissed, transfer, and without a tag are defined in
     so the client resends its criteria with the cursor.
 - **Goal**: the page loads one page of transactions, however long the history.
 
-### 7. Search is a POST to the Transaction slice
+### 7. Search is a QUERY to the Transaction slice
 
-- **Decision**: `POST /api/transactions/search` in `Feature/Transaction/` takes
+- **Decision**: `QUERY /api/transactions/search` in `Feature/Transaction/` takes
   the criteria, the client's `today`, and an optional cursor as a JSON body. It
   returns the page of transactions, in the shape the slice already returns, the
   next cursor, and the resolved first and last days. Invalid criteria are `400`.
@@ -179,24 +180,23 @@ Categorisation, untagged, dismissed, transfer, and without a tag are defined in
   the query applies them. `GET /api/transactions` stays, for manual testing and
   inspection, and is registered in development only, like the balance sheet item
   list.
-- **Why**: the criteria have structure (a state with an optional id, a direction
-  with bounds, a preset or custom dates). A body gives one request type, decoded
-  and described in the OpenAPI document from the type, where nine query
-  parameters would each be parsed and documented by hand. Money stays a JSON
-  string, as in every other request. Search text and amounts stay out of URLs
-  and so out of proxy access logs. Search is the slice's read, so it stays in
-  the slice.
-- **Cost**: a read over POST. HTTP defines POST as neither safe nor idempotent
-  (RFC 9110, sections 9.2.1 and 9.2.2), so clients do not retry it after a
-  connection failure, and caches do not store its responses in practice. The
-  page neither caches nor retries searches, so neither matters here; the method
-  just does not say the request is a read.
+- **Why**: the criteria have structure (an account or tag with an optional id, a
+  direction with bounds, a preset or custom dates). A body gives one request
+  type, decoded and described in the OpenAPI document from the type, where nine
+  query parameters would each be parsed and documented by hand. Money stays a
+  JSON string, as in every other request. Search text and amounts stay out of
+  URLs and so out of proxy access logs. Search is the slice's read, so it stays
+  in the slice. The `QUERY` method (RFC 10008) is a safe and idempotent request
+  with a body, made for this case, so the method says the request is a read.
+- **Cost**: `QUERY` is new. A reverse proxy in front of the server must pass the
+  method through ([deployment](deployment.md#hosting)), and the OpenAPI document
+  describes it as an OpenAPI 3.2 `query` operation.
 - **Rejected**:
   - `GET` with query parameters. Usable from the address bar, but parsed and
     documented by hand, and the search text ends up in proxy logs.
-  - The `QUERY` method (RFC 10008), a safe and idempotent request with a body,
-    made for this case. The Oxpecker release in use cannot route it; its
-    development branch can. Revisit when a release supports it.
+  - `POST`, used until Oxpecker could route `QUERY`. HTTP defines it as neither
+    safe nor idempotent (RFC 9110, sections 9.2.1 and 9.2.2), so the method does
+    not say the request is a read.
   - Removing `GET /api/transactions`. It is useful for inspecting data in
     development.
 - **Goal**: one typed read serves the page, and the full list stays available

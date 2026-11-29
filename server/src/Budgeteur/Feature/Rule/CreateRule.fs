@@ -19,7 +19,6 @@ module CreateRule =
     open Budgeteur.Shared.Auth
     open Budgeteur.Shared.Endpoint
     open Budgeteur.Shared.Json
-    open Budgeteur.Shared.OpenApi
     open Budgeteur.Shared.RequestLogging
 
     /// <summary>Payload for creating a rule. The id is generated
@@ -28,12 +27,7 @@ module CreateRule =
         Pattern : string
 
         /// <summary>What the rule proposes when it wins.</summary>
-        [<SchemaHint.Enum(typeof<RuleTarget>)>]
-        Target : string
-
-        /// <summary>Required for a tag rule, and rejected for a transfer
-        /// rule.</summary>
-        TagId : Guid option
+        Target : RuleTarget
     }
 
     [<Literal>]
@@ -97,7 +91,7 @@ module CreateRule =
                 let! (req : CreateRuleRequest) = Json.read ctx
 
                 let! pattern = RulePattern.create req.Pattern
-                let! target = RuleTarget.create req.Target req.TagId
+                let target = req.Target
 
                 do!
                     Constraints.requireAll [

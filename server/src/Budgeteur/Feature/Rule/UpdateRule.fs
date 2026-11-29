@@ -20,7 +20,6 @@ module UpdateRule =
     open Budgeteur.Shared.DomainError
     open Budgeteur.Shared.Endpoint
     open Budgeteur.Shared.Json
-    open Budgeteur.Shared.OpenApi
     open Budgeteur.Shared.RequestLogging
 
     /// <summary>Payload for updating a rule.</summary>
@@ -28,12 +27,7 @@ module UpdateRule =
         Pattern : string
 
         /// <summary>What the rule proposes when it wins.</summary>
-        [<SchemaHint.Enum(typeof<RuleTarget>)>]
-        Target : string
-
-        /// <summary>Required for a tag rule, and rejected for a transfer
-        /// rule.</summary>
-        TagId : Guid option
+        Target : RuleTarget
     }
 
     [<Literal>]
@@ -108,7 +102,7 @@ module UpdateRule =
                 let! userId = Auth.getUserId ctx
 
                 let! pattern = RulePattern.create req.Pattern
-                let! target = RuleTarget.create req.Target req.TagId
+                let target = req.Target
 
                 let rule : Rule = {
                     Id = id

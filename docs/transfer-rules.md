@@ -325,20 +325,17 @@ source" with source.
 ### 9. API
 
 - **Decision**:
-  - **Rules**: create and update take a target (`Tag` or `Transfer`) and a tag
-    id. The tag id is required for a tag rule and rejected for a transfer rule,
-    both `400`, as the transaction request rejects a transfer with a tag. The
-    rule response carries the target and an optional tag id.
-  - **Queue**: `GET /api/quick-tag` takes an optional target and tag id to
-    filter by, validated as for rules, and returns each row's optional
-    suggestion (target, tag id for a tag, and the rule's pattern) and the
-    suggestion counts (target, tag id for a tag, and count). Counts are ordered
-    as the row buttons are, expense tags then income tags, each by name, then
+  - **Rules**: create and update take a target, the `RuleTarget` union:
+    `"Transfer"`, or a `Tag` object with its required tag id. A missing tag id
+    or an unknown target is `400`. The rule response carries the target.
+  - **Queue**: `QUERY /api/quick-tag` takes an optional target to filter by in
+    its body, and returns each row's optional suggestion (target and the rule's
+    pattern) and the suggestion counts (target and count). Counts are ordered as
+    the row buttons are, expense tags then income tags, each by name, then
     transfer ([quick tagging](quick-tagging.md) decision 5), so the count
     buttons do not move between reads and match the rows below them.
-  - **Approval**: `POST /api/quick-tag/approvals` with a target, an optional tag
-    id validated as for rules, and the transaction ids, returning how many it
-    changed.
+  - **Approval**: `POST /api/quick-tag/approvals` with a target and the
+    transaction ids, returning how many it changed.
   - **Quick tag and transfer**: the single-row tag and transfer requests gain a
     required flag saying whether the choice was the row's suggestion; the
     transfer request, which had no body, gains one. Dismissing is never a
@@ -348,13 +345,14 @@ source" with source.
     whose values gain `Accepted` and `Detected`. The client accepts every value
     and treats only `Rule` as a rule tag. The response does not carry a
     transfer's source; nothing in the client reads it yet.
-- **Why**: the OpenAPI document cannot describe a union with fields
-  ([openapi](openapi.md)), so a target is an enum with an optional tag id and
-  the server validates the pair. A null tag id that means "transfer" was
-  rejected for quick tagging's endpoints for the same reason. Rules, the queue
-  filter, the suggestion counts, and approval share the pair. Approval is its
-  own operation because it takes a list and reports a count, unlike the
-  single-row endpoints.
+- **Why**: the target is sent as the union itself
+  ([openapi](openapi.md#unions)), so a tag target without its tag, or a transfer
+  with one, cannot be expressed, and the server validates nothing about the
+  pair. Rules, the queue filter, the suggestion counts, and approval share it.
+  The queue filter is a body, read with `QUERY`, because a query string cannot
+  carry a union. The database still stores a target as a kind and an optional
+  tag id, which its schema checks together. Approval is its own operation
+  because it takes a list and reports a count, unlike the single-row endpoints.
 - **Goal**: each request and response describes a rule, a suggestion, or an
   approval with no value that contradicts another.
 

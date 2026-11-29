@@ -4,10 +4,12 @@ module EndpointTests =
     open System
     open System.Net
     open System.Net.Http
+    open System.Text.Json.Nodes
     open Expecto
     open Microsoft.Data.Sqlite
 
     open Budgeteur.Domain.Categorisation
+    open Budgeteur.Domain.Rule
     open Budgeteur.Domain.Tag
     open Budgeteur.Feature.AutoTag
     open Budgeteur.Feature.QuickTag
@@ -25,12 +27,11 @@ module EndpointTests =
             |> TestAppConfig.withTransactions
         )
 
-    let private createRuleWith (client : HttpClient) pattern target tagId =
+    let private createRuleWith (client : HttpClient) pattern target =
         async {
             let request : CreateRule.CreateRuleRequest = {
                 Pattern = pattern
                 Target = target
-                TagId = tagId
             }
 
             let! response =
@@ -47,12 +48,12 @@ module EndpointTests =
 
     let private createRule (client : HttpClient) pattern tagId =
         async {
-            let! _ = createRuleWith client pattern "Tag" (Some tagId)
+            let! _ = createRuleWith client pattern (RuleTarget.Tag tagId)
             ()
         }
 
     let private createTransferRule (client : HttpClient) pattern =
-        createRuleWith client pattern "Transfer" None
+        createRuleWith client pattern RuleTarget.Transfer
 
     let private untagged
         description
@@ -112,13 +113,11 @@ module EndpointTests =
 
     let private approve
         (client : HttpClient)
-        (target : string)
-        (tagId : Guid option)
+        (target : RuleTarget)
         (transactionIds : Guid list)
         =
         TestHttp.postJson client ApproveSuggestion.Path {
             Target = target
-            TagId = tagId
             TransactionIds = transactionIds
         }
         |> Async.AwaitTask
@@ -160,7 +159,9 @@ module EndpointTests =
 
     let private readQueue (client : HttpClient) =
         async {
-            let! response = client.GetAsync ReadQueue.Path |> Async.AwaitTask
+            let! response =
+                TestHttp.queryJson client ReadQueue.Path { Target = None }
+                |> Async.AwaitTask
 
             Expect.equal
                 response.StatusCode
@@ -524,20 +525,20 @@ module EndpointTests =
                     queue.Suggestions
                     [
                         {
-                            Target = "Tag"
-                            TagId = Some groceries
+                            Target = RuleTarget.Tag groceries
                             Count = 1
                         }
                         {
-                            Target = "Transfer"
-                            TagId = None
+                            Target = RuleTarget.Transfer
                             Count = 2
                         }
                     ]
                     "both transfer rules' suggestions are counted together"
 
                 let! response =
-                    app.Client.GetAsync $"{ReadQueue.Path}?target=Transfer"
+                    TestHttp.queryJson app.Client ReadQueue.Path {
+                        Target = Some RuleTarget.Transfer
+                    }
                     |> Async.AwaitTask
 
                 let! filtered = TestHttp.readJson<QueueResponse> response
@@ -556,8 +557,7 @@ module EndpointTests =
                         (TestHttp.itemPath UpdateRule.Path savings.Id)
                         ({
                             Pattern = "TO SAVINGS"
-                            Target = "Tag"
-                            TagId = Some groceries
+                            Target = RuleTarget.Tag groceries
                         }
                         : UpdateRule.UpdateRuleRequest)
                     |> Async.AwaitTask
@@ -570,33 +570,32 @@ module EndpointTests =
                          t.Description = "Transfer to savings")
                      |> Option.bind _.Suggestion)
                     (Some {
-                        Target = "Tag"
-                        TagId = Some groceries
+                        Target = RuleTarget.Tag groceries
                         Pattern = "TO SAVINGS"
                     })
                     "the edited rule's new target should be suggested"
             }
 
-            testCaseAsync "the queue filter is validated as for rules"
+            testCaseAsync "the queue filter's target must be complete and known"
             <| async {
                 use app = newApp ()
-                let! groceries = Seed.tag app.Client "Groceries" TagKind.Expense
 
-                for query in
+                for target in
                     [
-                        "target=Tag"
-                        $"target=Transfer&tagId={groceries}"
-                        $"tagId={groceries}"
-                        "target=Tag&tagId=not-a-guid"
-                        "target=Dismissed"
+                        """{"$type":"Tag"}"""
+                        """{"$type":"Tag","tagId":"not-a-guid"}"""
+                        "\"Dismissed\""
                     ] do
                     let! response =
-                        app.Client.GetAsync $"{ReadQueue.Path}?{query}"
+                        TestHttp.queryJson
+                            app.Client
+                            ReadQueue.Path
+                            (JsonNode.Parse $"""{{"target":{target}}}""")
                         |> Async.AwaitTask
 
                     expectStatus
                         HttpStatusCode.BadRequest
-                        $"'{query}' should be rejected"
+                        $"the target {target} should be rejected"
                         response
             }
 
@@ -663,7 +662,11 @@ module EndpointTests =
                 let! _ = quickTag app.Client tagged groceries
 
                 let! response =
-                    approve app.Client "Transfer" None [ first; second; tagged ]
+                    approve app.Client RuleTarget.Transfer [
+                        first
+                        second
+                        tagged
+                    ]
 
                 expectStatus HttpStatusCode.OK "approving is 200" response
                 let! approval = TestHttp.readJson<ApprovalResponse> response
@@ -683,7 +686,7 @@ module EndpointTests =
                 Expect.isNone (readSource app unlisted) "unlisted stays queued"
 
                 let! response =
-                    approve app.Client "Tag" (Some groceries) [ unlisted ]
+                    approve app.Client (RuleTarget.Tag groceries) [ unlisted ]
 
                 let! approval = TestHttp.readJson<ApprovalResponse> response
                 Expect.equal approval.Changed 1 "a tag can be approved too"
@@ -693,7 +696,7 @@ module EndpointTests =
                     (Some ("Tagged", "Accepted"))
                     "an approved tag is accepted"
 
-                let! response = approve app.Client "Transfer" None []
+                let! response = approve app.Client RuleTarget.Transfer []
                 let! approval = TestHttp.readJson<ApprovalResponse> response
                 Expect.equal approval.Changed 0 "an empty list changes nothing"
             }
@@ -707,7 +710,7 @@ module EndpointTests =
                 let! otherTag = Seed.tag other "Dining" TagKind.Expense
 
                 let! response =
-                    approve app.Client "Transfer" None [ id; otherId ]
+                    approve app.Client RuleTarget.Transfer [ id; otherId ]
 
                 expectStatus
                     HttpStatusCode.NotFound
@@ -718,14 +721,21 @@ module EndpointTests =
                     (readSource app id)
                     "nothing should be written when one id is not found"
 
-                let! response = approve app.Client "Tag" (Some otherTag) [ id ]
+                let! response =
+                    approve app.Client (RuleTarget.Tag otherTag) [ id ]
 
                 expectStatus
                     HttpStatusCode.BadRequest
                     "another user's tag is 400"
                     response
 
-                let! response = approve app.Client "Tag" None [ id ]
+                let body = JsonObject ()
+                body["target"] <- JsonNode.Parse """{"$type":"Tag"}"""
+                body["transactionIds"] <- JsonArray (JsonValue.Create id)
+
+                let! response =
+                    TestHttp.postJson app.Client ApproveSuggestion.Path body
+                    |> Async.AwaitTask
 
                 expectStatus
                     HttpStatusCode.BadRequest
@@ -736,7 +746,7 @@ module EndpointTests =
                     List.init (ReadQueue.BatchSize + 1) (fun _ ->
                         Guid.CreateVersion7 ())
 
-                let! response = approve app.Client "Transfer" None tooMany
+                let! response = approve app.Client RuleTarget.Transfer tooMany
 
                 expectStatus
                     HttpStatusCode.BadRequest

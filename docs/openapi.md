@@ -41,15 +41,9 @@ no custom code.
 ## Schema hints for the gaps
 
 When no native attribute fits, use the `SchemaHint` attributes in
-`Shared/OpenApi.fs`:
-
-- **Enums from F# unions.** A string field holding a union case name is
-  documented as an enum of the union's case names. Only the rule target and the
-  search criteria use it, because their unions have fields. A union whose cases
-  have none is the field's type instead (see [unions](#unions)).
-- **Non-negative money.** Marks a decimal field whose domain forbids negative
-  values (balances, totals). Signed values (transaction amounts, net worth,
-  working capital) need no attribute.
+`Shared/OpenApi.fs`. The one hint marks **non-negative money**: a decimal field
+whose domain forbids negative values (balances, totals). Signed values
+(transaction amounts, net worth, working capital) need no attribute.
 
 Hints describe the document only; they do not validate requests. Domain
 invariants remain the source of truth, so keep hints in step when a rule
@@ -58,10 +52,15 @@ changes.
 ## Unions
 
 A DTO field whose type is a union is documented by Oxpecker.OpenApi's union
-transformer in the shape `System.Text.Json` gives it: a union whose cases have
-no fields is a string enum of the case names. Each union is one shared
-component, described by the union's XML doc comment; the field's own comment is
-written beside the reference.
+transformer in the shape `System.Text.Json` gives it. A union whose cases have
+no fields is a string enum of the case names. Otherwise each case is one branch
+of a `oneOf`: a case without fields is its name, and a case with fields is an
+object naming the case in `$type`, with its fields, all required. Each union is
+one shared component, described by the union's XML doc comment; the field's own
+comment is written beside the reference.
+
+The document is OpenAPI 3.2, the ASP.NET Core 11 default, which describes the
+`QUERY` operations (search and the quick tagging queue) as `query` operations.
 
 ## Security
 

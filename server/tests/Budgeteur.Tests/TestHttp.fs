@@ -37,6 +37,20 @@ module TestHttp =
 
         client.PatchAsync (url, content)
 
+    /// Send a QUERY: a read whose criteria are in the JSON body.
+    let queryJson (client : HttpClient) (url : string) (value : 'T) =
+        let json = JsonSerializer.Serialize (value, Json.options)
+
+        let request =
+            new HttpRequestMessage (
+                HttpMethod.Query,
+                url,
+                Content =
+                    new StringContent (json, Encoding.UTF8, "application/json")
+            )
+
+        client.SendAsync request
+
     /// Fill the Oxpecker routef `{%O:guid}` placeholder in an item path with a
     /// concrete id.
     let itemPath (path : string) (id : System.Guid) =

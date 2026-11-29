@@ -3,10 +3,9 @@ namespace Budgeteur.Shared.OpenApi
 open System
 
 /// <summary>
-/// Declarative hints describing how a refined or constrained value is
-/// represented on the wire. A hint is applied to an OpenAPI schema by
-/// <see cref="OpenApi.SchemaHintTransformer"/>; the annotated field stays a
-/// primitive, so decoding is unaffected.
+/// Declarative hints describing how a constrained value is represented on the
+/// wire, for the constraints no native attribute expresses. A hint documents
+/// only, so decoding is unaffected.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -17,39 +16,16 @@ open System
 /// <see cref="OpenApi.RequiredSchemaTransformer"/>).
 /// </para>
 /// <para>
-/// Use <see cref="SchemaHint.EnumAttribute"/> to document a string enum derived
-/// from an F# union's cases, and <see cref="SchemaHint.DecimalAttribute"/> to
-/// mark a decimal as a non-negative money value. Hints document only; they do
-/// not validate, so keep them in step with the domain invariants.
+/// Use <see cref="SchemaHint.DecimalAttribute"/> to mark a decimal as a
+/// non-negative money value. Hints do not validate, so keep them in step with
+/// the domain invariants.
 /// </para>
 /// <para>
 /// See <c>docs/openapi.md</c> for the native attribute reference, the full
-/// guidance, and future migrations (e.g. the F# union transformer in
-/// Oxpecker.OpenApi PR #98) and alternatives.
+/// guidance, and alternatives.
 /// </para>
 /// </remarks>
 module SchemaHint =
-    /// <summary>
-    /// Documents a string property as an enum, deriving the accepted values
-    /// from the cases of an F# discriminated union, e.g.
-    /// <c>SchemaHint.Enum(typeof&lt;Side&gt;)</c>.
-    /// </summary>
-    /// <remarks>
-    /// The emitted values are the union case names, so they must match the wire
-    /// strings. They do for the domain enums, whose <c>toString</c> returns the
-    /// case names. If a case name ever diverges from its wire value, either
-    /// reflect a dedicated union whose names match or fall back to
-    /// <c>[&lt;RegularExpression&gt;]</c>.
-    /// </remarks>
-    [<AttributeUsage(AttributeTargets.Class
-                     ||| AttributeTargets.Struct
-                     ||| AttributeTargets.Property
-                     ||| AttributeTargets.Field)>]
-    type EnumAttribute (unionType : Type) =
-        inherit Attribute ()
-
-        member _.UnionType = unionType
-
     /// <summary>
     /// Marks a decimal property as a non-negative money value, e.g.
     /// <c>SchemaHint.Decimal (NonNegative = true)</c>.
@@ -74,7 +50,6 @@ module OpenApi =
     open Microsoft.AspNetCore.Builder
     open Microsoft.AspNetCore.OpenApi
     open Microsoft.Extensions.DependencyInjection
-    open Microsoft.FSharp.Reflection
     open Microsoft.OpenApi
     open Oxpecker.OpenApi
     open Scalar.AspNetCore
@@ -82,8 +57,6 @@ module OpenApi =
     open System.Collections.Generic
     open System.IO
     open System.Reflection
-    open System.Text.Json
-    open System.Text.Json.Nodes
     open System.Text.Json.Serialization.Metadata
     open System.Threading
     open System.Threading.Tasks
@@ -198,40 +171,6 @@ module OpenApi =
                 Task.CompletedTask
 
     /// <summary>
-    /// Applies <see cref="SchemaHint"/> attributes to generated schemas, so
-    /// refined values are documented as their wire representation: an enum
-    /// derived from a union's cases.
-    /// </summary>
-    type SchemaHintTransformer () =
-        interface IOpenApiSchemaTransformer with
-            member _.TransformAsync
-                (schema, context, _cancellationToken : CancellationToken)
-                =
-                let apply (provider : ICustomAttributeProvider) =
-                    for attribute in
-                        provider.GetCustomAttributes (
-                            typeof<SchemaHint.EnumAttribute>,
-                            false
-                        ) do
-                        let hint = attribute :?> SchemaHint.EnumAttribute
-
-                        schema.Type <- Nullable JsonSchemaType.String
-
-                        schema.Enum <-
-                            ResizeArray<JsonNode> [
-                                for case in
-                                    FSharpType.GetUnionCases hint.UnionType ->
-                                    JsonValue.Create case.Name :> JsonNode
-                            ]
-
-                if not (isNull context.JsonPropertyInfo) then
-                    apply context.JsonPropertyInfo.AttributeProvider
-
-                apply context.JsonTypeInfo.Type
-
-                Task.CompletedTask
-
-    /// <summary>
     /// Documents the numbers the JSON contract (<c>Shared/Json.fs</c>) encodes
     /// as strings. A <c>decimal</c> uses the money pattern, which allows at
     /// most two fraction digits, matching the domain's rounding to cents; a
@@ -302,7 +241,6 @@ module OpenApi =
 
             options.AddSchemaTransformer<RequiredSchemaTransformer>() |> ignore
             options.AddSchemaTransformer<XmlDocSchemaTransformer>() |> ignore
-            options.AddSchemaTransformer<SchemaHintTransformer>() |> ignore
 
             options.AddSchemaTransformer<StringNumberSchemaTransformer>()
             |> ignore

@@ -1,5 +1,5 @@
 import budgeteur/shared/http_effect.{
-  type HttpError, type HttpMethod, Delete, Get, Patch, Post, Put, send,
+  type HttpError, type HttpMethod, Delete, Get, Patch, Post, Put, Query, send,
 }
 import gleam/function
 import gleam/http/request
@@ -81,6 +81,34 @@ pub fn get(
     url:,
     body: "",
     content_type: "",
+    callback:,
+    transform: function.identity,
+    timeout: None,
+  )
+}
+
+/// `QUERY` the given URL with a pre-serialised `application/json` body: a
+/// read whose criteria are in the body.
+///
+/// ```gleam
+/// effect.query("/api/transactions/search", json.to_string(body), fn(result) {
+///   case result {
+///     Ok(body) -> ServerReturnedMatches(body)
+///     Error(err) -> SearchFailed(err)
+///   }
+/// })
+/// ```
+///
+pub fn query(
+  url: String,
+  body: String,
+  callback: fn(Result(String, HttpError)) -> msg,
+) -> Effect(msg) {
+  HttpRequest(
+    method: Query,
+    url:,
+    body:,
+    content_type: "application/json",
     callback:,
     transform: function.identity,
     timeout: None,

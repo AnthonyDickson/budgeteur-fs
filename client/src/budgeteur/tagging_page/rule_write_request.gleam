@@ -11,11 +11,14 @@ pub type RuleWriteRequest {
 
 pub fn to_json(rule_write_request: RuleWriteRequest) -> json.Json {
   let RuleWriteRequest(pattern:, target:) = rule_write_request
-  json.object([#("pattern", json.string(pattern)), ..rule.target_fields(target)])
+  json.object([
+    #("pattern", json.string(pattern)),
+    #("target", rule.target_to_json(target)),
+  ])
 }
 
 pub fn decoder() -> decode.Decoder(RuleWriteRequest) {
   use pattern <- decode.field("pattern", decode.string)
-  use target <- decode.then(rule.target_decoder())
+  use target <- decode.field("target", rule.target_decoder())
   decode.success(RuleWriteRequest(pattern:, target:))
 }

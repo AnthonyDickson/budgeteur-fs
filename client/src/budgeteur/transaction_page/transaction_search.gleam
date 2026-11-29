@@ -364,24 +364,26 @@ pub fn request_json(
   today: Date,
   cursor: Option(String),
 ) -> json.Json {
-  let state = fn(state, id) {
+  // The server reads each filter as a union: a case without fields is its
+  // name, and a case with one is an object naming it in `$type`.
+  let with_id = fn(case_name, field, id) {
     json.object([
-      #("state", json.string(state)),
-      #("id", json.nullable(id, fn(id) { json.string(uuid.to_string(id)) })),
+      #("$type", json.string(case_name)),
+      #(field, json.string(uuid.to_string(id))),
     ])
   }
   let account = case criteria.account {
-    AnyAccount -> state("Any", None)
-    NoAccount -> state("NoAccount", None)
-    OneAccount(id) -> state("Account", Some(id))
+    AnyAccount -> json.string("Any")
+    NoAccount -> json.string("NoAccount")
+    OneAccount(id) -> with_id("Account", "accountId", id)
   }
   let tag = case criteria.tag {
-    AnyTag -> state("Any", None)
-    WithoutTag -> state("WithoutTag", None)
-    Untagged -> state("Untagged", None)
-    Dismissed -> state("Dismissed", None)
-    Transfer -> state("Transfer", None)
-    OneTag(id) -> state("Tag", Some(id))
+    AnyTag -> json.string("Any")
+    WithoutTag -> json.string("WithoutTag")
+    Untagged -> json.string("Untagged")
+    Dismissed -> json.string("Dismissed")
+    Transfer -> json.string("Transfer")
+    OneTag(id) -> with_id("Tag", "tagId", id)
   }
   json.object([
     #(

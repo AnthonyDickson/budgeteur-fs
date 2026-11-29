@@ -13,7 +13,8 @@ namespace Budgeteur.Shared.Json
 /// so a fieldless case is its name, e.g. <c>"Credit"</c>. Names are
 /// case-sensitive.</item>
 /// <item>A field that is not an <c>option</c> is required and must not be
-/// <c>null</c>; an <c>option</c> field may be <c>null</c> or missing.</item>
+/// <c>null</c>; an <c>option</c> field may be <c>null</c> or missing. A union
+/// case's fields are required.</item>
 /// <item><c>decimal</c> and <c>int64</c> are JSON strings, so no JSON parser
 /// converts them to floating point. Reading also accepts a number.</item>
 /// </list>
@@ -98,13 +99,14 @@ module Json =
                 property.IsGetNullable <- isOptional
                 property.IsSetNullable <- isOptional
 
-                if not isOptional then
-                    // The constructor sets record fields, but System.Text.Json
-                    // only marks a property required when it has a setter.
-                    if isNull property.Set then
-                        property.Set <- Action<obj, obj>(fun _ _ -> ())
+                // The constructor sets record fields, but System.Text.Json
+                // only marks a property required when it has a setter.
+                if not isOptional && isNull property.Set then
+                    property.Set <- Action<obj, obj>(fun _ _ -> ())
 
-                    property.IsRequired <- true
+                // Set either way: requiring constructor parameters (see
+                // configure) would otherwise require options too.
+                property.IsRequired <- not isOptional
 
     /// <summary>Apply the contract to the options, e.g. ASP.NET Core's
     /// <c>JsonOptions</c>, which the OpenAPI document reads.</summary>
@@ -117,6 +119,9 @@ module Json =
         options.PropertyNameCaseInsensitive <- false
         options.NumberHandling <- JsonNumberHandling.Strict
         options.RespectNullableAnnotations <- true
+        // So a union case's fields are required, e.g. the tag id of a tag
+        // target.
+        options.RespectRequiredConstructorParameters <- true
         options.Converters.Add (DecimalConverter ())
         options.Converters.Add (Int64Converter ())
 

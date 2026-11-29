@@ -47,8 +47,8 @@ pub type ApiRoute {
   RunAutoTag
   GetRuleMatches(pattern: String)
   ImportStatements
-  /// The queue, filtered by the query parameters, if any.
-  GetQuickTagQueue(query: List(#(String, String)))
+  /// The queue, read with `QUERY`; the body says which part.
+  QuickTagQueue
   ApproveSuggestion
   QuickTagTransaction(id: Uuid)
   DismissTransaction(id: Uuid)
@@ -124,9 +124,7 @@ pub fn to_string(route: ApiRoute) -> String {
       ])
     RunAutoTag -> api_prefix <> "/auto-tag"
     ImportStatements -> api_prefix <> "/imports"
-    GetQuickTagQueue(query: []) -> api_prefix <> "/quick-tag"
-    GetQuickTagQueue(query:) ->
-      api_prefix <> "/quick-tag?" <> uri.query_to_string(query)
+    QuickTagQueue -> api_prefix <> "/quick-tag"
     ApproveSuggestion -> api_prefix <> "/quick-tag/approvals"
     QuickTagTransaction(id:) | DismissTransaction(id:) ->
       api_prefix <> "/quick-tag/" <> uuid.to_string(id)

@@ -96,12 +96,9 @@ pub type Msg {
 // -------
 
 fn fetch_queue(filter: Option(Target)) -> Effect(Msg) {
-  let query = case filter {
-    Some(target) -> queue.target_query(target)
-    None -> []
-  }
-  effect.get(
-    api_route.GetQuickTagQueue(query) |> api_route.to_string,
+  effect.query(
+    api_route.QuickTagQueue |> api_route.to_string,
+    queue.request_json(filter) |> json.to_string,
     fn(result) {
       case result {
         Ok(body) ->
@@ -180,7 +177,7 @@ fn approve(target: Target, transaction_ids: List(Uuid)) -> Effect(Msg) {
         "transactionIds",
         json.array(transaction_ids, fn(id) { json.string(uuid.to_string(id)) }),
       ),
-      ..queue.target_fields(target)
+      #("target", queue.target_to_json(target)),
     ])
   let changed_decoder = {
     use changed <- decode.field("changed", decode.int)

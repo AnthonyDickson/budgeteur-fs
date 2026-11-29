@@ -4,8 +4,10 @@ module EndpointTests =
     open System
     open System.Net
     open System.Net.Http
+    open System.Text.Json
     open Expecto
 
+    open Budgeteur.Domain.Rule
     open Budgeteur.Domain.Tag
     open Budgeteur.Feature.Rule
     open Budgeteur.Feature.Tag
@@ -25,8 +27,7 @@ module EndpointTests =
         =
         let request : CreateRule.CreateRuleRequest = {
             Pattern = pattern
-            Target = "Tag"
-            TagId = Some tagId
+            Target = RuleTarget.Tag tagId
         }
 
         TestHttp.postJson client CreateRule.Path request |> Async.AwaitTask
@@ -49,8 +50,7 @@ module EndpointTests =
 
                 let replacement : UpdateRule.UpdateRuleRequest = {
                     Pattern = "HIJACKED"
-                    Target = "Tag"
-                    TagId = Some otherTagId
+                    Target = RuleTarget.Tag otherTagId
                 }
 
                 do!
@@ -105,8 +105,7 @@ module EndpointTests =
 
                 let update pattern : UpdateRule.UpdateRuleRequest = {
                     Pattern = pattern
-                    Target = "Tag"
-                    TagId = Some tagId
+                    Target = RuleTarget.Tag tagId
                 }
 
                 let! kept =
@@ -143,42 +142,43 @@ module EndpointTests =
             }
 
             testCaseAsync
-                "a tag rule needs a tag id and a transfer rule rejects one"
+                "a tag target needs a tag id and a target must be known"
             <| async {
                 use app = newApp ()
-                let! tagId = Seed.tag app.Client "Coffee" TagKind.Expense
 
-                let post target tagId =
-                    TestHttp.postJson
-                        app.Client
-                        CreateRule.Path
-                        ({
-                            Pattern = "STARBUCKS"
-                            Target = target
-                            TagId = tagId
-                        }
-                        : CreateRule.CreateRuleRequest)
-                    |> Async.AwaitTask
-
-                for target, tagId, label in
+                for target, label in
                     [
-                        "Tag", None, "a tag rule without a tag"
-                        "Transfer", Some tagId, "a transfer rule with a tag"
-                        "Dismissed", None, "an unknown target"
+                        """{"$type":"Tag"}""", "a tag target without a tag id"
+                        "\"Dismissed\"", "an unknown target"
                     ] do
-                    let! response = post target tagId
+                    let body =
+                        Nodes.JsonNode.Parse
+                            $"""{{"pattern":"STARBUCKS","target":{target}}}"""
+
+                    let! response =
+                        TestHttp.postJson app.Client CreateRule.Path body
+                        |> Async.AwaitTask
 
                     Expect.equal
                         response.StatusCode
                         HttpStatusCode.BadRequest
                         $"{label} should be rejected"
 
-                let! created = post "Transfer" None
+                let! created =
+                    TestHttp.postJson
+                        app.Client
+                        CreateRule.Path
+                        ({
+                            Pattern = "STARBUCKS"
+                            Target = RuleTarget.Transfer
+                        }
+                        : CreateRule.CreateRuleRequest)
+                    |> Async.AwaitTask
 
                 Expect.equal
                     created.StatusCode
                     HttpStatusCode.Created
-                    "a transfer rule without a tag should be created"
+                    "a transfer rule should be created"
 
                 let! created = TestHttp.readJson<RuleResponse> created
 
@@ -191,8 +191,8 @@ module EndpointTests =
                 let! read = TestHttp.readJson<RuleResponse> read
 
                 Expect.equal
-                    (read.Target, read.TagId)
-                    ("Transfer", None)
+                    read.Target
+                    RuleTarget.Transfer
                     "the rule should read back as a transfer rule"
             }
 
@@ -209,8 +209,7 @@ module EndpointTests =
                         CreateRule.Path
                         ({
                             Pattern = "TO SAVINGS"
-                            Target = "Transfer"
-                            TagId = None
+                            Target = RuleTarget.Transfer
                         }
                         : CreateRule.CreateRuleRequest)
                     |> Async.AwaitTask

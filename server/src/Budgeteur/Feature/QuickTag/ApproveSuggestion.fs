@@ -3,18 +3,12 @@ namespace Budgeteur.Feature.QuickTag
 open System
 
 open Budgeteur.Domain.Rule
-open Budgeteur.Shared.OpenApi
 
 /// <summary>Payload for approving a suggestion for the queued transactions
 /// shown.</summary>
 type ApprovalRequest = {
     /// <summary>The categorisation to apply: a tag, or a transfer.</summary>
-    [<SchemaHint.Enum(typeof<RuleTarget>)>]
-    Target : string
-
-    /// <summary>Required for the Tag target, and rejected for
-    /// Transfer.</summary>
-    TagId : Guid option
+    Target : RuleTarget
 
     /// <summary>The transactions to approve it for: at most a batch of the
     /// queue.</summary>
@@ -110,7 +104,7 @@ module ApproveSuggestion =
                 let log = RequestLog.fromContext ctx
                 let! (req : ApprovalRequest) = Json.read ctx
                 let! userId = Auth.getUserId ctx
-                let! target = RuleTarget.create req.Target req.TagId
+                let target = req.Target
 
                 do!
                     List.length req.TransactionIds <= ReadQueue.BatchSize
@@ -132,7 +126,7 @@ module ApproveSuggestion =
                     approve queryContext userId target req.TransactionIds
 
                 log.Info (
-                    $"Approved %s{req.Target} for %i{changed} transactions",
+                    $"Approved %A{req.Target} for %i{changed} transactions",
                     LogProp.prop "changed" changed
                 )
 

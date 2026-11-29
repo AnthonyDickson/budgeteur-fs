@@ -173,7 +173,7 @@ fn fetch_page(
   cursor: Option(String),
   to_msg: fn(Result(Page, ApiError)) -> Msg,
 ) -> Effect(Msg) {
-  effect.post(
+  effect.query(
     api_route.SearchTransactions |> api_route.to_string,
     transaction_search.request_json(criteria, today, cursor) |> json.to_string,
     fn(result) {

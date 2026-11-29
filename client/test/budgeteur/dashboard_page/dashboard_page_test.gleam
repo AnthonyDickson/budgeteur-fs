@@ -92,7 +92,7 @@ pub fn init_asks_for_today_and_fetches_the_waiting_count_test() {
     effect.HttpRequest(url: waiting_url, ..),
   ]) = effect
   waiting_url
-  |> should.equal(api_route.to_string(api_route.GetQuickTagQueue([])))
+  |> should.equal(api_route.to_string(api_route.QuickTagQueue))
 }
 
 pub fn today_fetches_the_dashboard_test() {

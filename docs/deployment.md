@@ -169,3 +169,8 @@ must allow bodies of at least 1 MB on that path. nginx's default
 `client_max_body_size` is `1m`, which fits; Caddy sets no limit by default.
 Raising the proxy's limit beyond 1 MB has no effect, since the server rejects
 larger bodies.
+
+The transaction search and the quick tagging queue are read with the `QUERY`
+method, a read with a body. The proxy must pass it through with its body. nginx
+and Caddy do by default; a proxy or firewall that allows only a fixed list of
+methods needs `QUERY` added.

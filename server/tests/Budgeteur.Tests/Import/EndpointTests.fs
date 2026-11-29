@@ -6,6 +6,7 @@ module EndpointTests =
     open System.Net.Http
     open Expecto
 
+    open Budgeteur.Domain.Rule
     open Budgeteur.Domain.Tag
     open Budgeteur.Domain.Term
     open Budgeteur.Feature.Account
@@ -86,8 +87,7 @@ module EndpointTests =
 
                 let ruleRequest : CreateRule.CreateRuleRequest = {
                     Pattern = "harbour cafe"
-                    Target = "Tag"
-                    TagId = Some dining
+                    Target = RuleTarget.Tag dining
                 }
 
                 let! rule =

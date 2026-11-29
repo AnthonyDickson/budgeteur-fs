@@ -9,10 +9,8 @@ module TransactionEndpoints =
     open Budgeteur.Data.Db
 
     let all (queryContext : QueryContextFactory) = [
-        POST [
-            CreateTransaction.endpoint queryContext
-            SearchTransactions.endpoint queryContext
-        ]
+        POST [ CreateTransaction.endpoint queryContext ]
+        QUERY [ SearchTransactions.endpoint queryContext ]
         GET [ ReadTransaction.endpoint queryContext ]
         PUT [ UpdateTransaction.endpoint queryContext ]
         DELETE [ DeleteTransaction.endpoint queryContext ]

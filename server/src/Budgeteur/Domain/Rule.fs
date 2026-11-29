@@ -64,10 +64,9 @@ type RuleTarget =
     | Tag of tagId : Guid
     | Transfer
 
-/// <summary>A target crosses the API and the database as a kind (<c>Tag</c> or
-/// <c>Transfer</c>) and an optional tag id, since the OpenAPI document cannot
-/// describe a union with fields. See decision 9 in
-/// docs/transfer-rules.md.</summary>
+/// <summary>A target is stored as a kind (<c>Tag</c> or <c>Transfer</c>) and
+/// an optional tag id, which the schema checks together. The API sends the
+/// union itself. See decision 9 in docs/transfer-rules.md.</summary>
 module RuleTarget =
     [<Literal>]
     let TagKind = "Tag"

@@ -17,6 +17,8 @@ fn with_timeout_signal(
 /// The HTTP methods supported by this application.
 pub type HttpMethod {
   Get
+  /// A read whose criteria are in the body, which `GET` cannot carry.
+  Query
   Post
   Put
   Patch
@@ -35,6 +37,7 @@ pub type HttpError {
 fn to_http_method(method: HttpMethod) -> http.Method {
   case method {
     Get -> http.Get
+    Query -> http.Other("QUERY")
     Post -> http.Post
     Put -> http.Put
     Patch -> http.Patch

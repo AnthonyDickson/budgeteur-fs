@@ -1,7 +1,6 @@
 import budgeteur/shared/uuid as uuid_codec
 import gleam/dynamic/decode
 import gleam/json
-import gleam/option.{None}
 import youid/uuid.{type Uuid}
 
 pub type Rule {
@@ -25,34 +24,42 @@ pub type Target {
 pub fn rule_decoder() -> decode.Decoder(Rule) {
   use id <- decode.field("id", uuid_codec.decoder())
   use pattern <- decode.field("pattern", decode.string)
-  use target <- decode.then(target_decoder())
+  use target <- decode.field("target", target_decoder())
   decode.success(Rule(id:, pattern:, target:))
 }
 
-/// The server sends a target as a kind and an optional tag id, since its
-/// OpenAPI document cannot describe a union with fields.
+/// The server sends a target as a union: `"Transfer"`, or an object naming
+/// the `Tag` case in `$type` with its `tagId`.
 pub fn target_decoder() -> decode.Decoder(Target) {
-  use kind <- decode.field("target", decode.string)
-  use tag_id <- decode.optional_field(
-    "tagId",
-    None,
-    decode.optional(uuid_codec.decoder()),
-  )
-  case kind, tag_id {
-    "Tag", option.Some(tag_id) -> decode.success(TagTarget(tag_id))
-    "Transfer", None -> decode.success(TransferTarget)
-    _, _ -> decode.failure(TransferTarget, "Target")
+  let transfer = {
+    use name <- decode.then(decode.string)
+    case name {
+      "Transfer" -> decode.success(TransferTarget)
+      _ -> decode.failure(TransferTarget, "Target")
+    }
   }
+  let tag = {
+    use case_name <- decode.field("$type", decode.string)
+    case case_name {
+      "Tag" -> {
+        use tag_id <- decode.field("tagId", uuid_codec.decoder())
+        decode.success(TagTarget(tag_id))
+      }
+      _ -> decode.failure(TransferTarget, "Target")
+    }
+  }
+  decode.one_of(transfer, [tag])
 }
 
-/// The target's fields of a request: the kind, and the tag id for a tag.
-pub fn target_fields(target: Target) -> List(#(String, json.Json)) {
+/// The target as the server reads it, the shape `target_decoder` reads.
+pub fn target_to_json(target: Target) -> json.Json {
   case target {
-    TagTarget(tag_id:) -> [
-      #("target", json.string("Tag")),
-      #("tagId", json.string(uuid.to_string(tag_id))),
-    ]
-    TransferTarget -> [#("target", json.string("Transfer"))]
+    TagTarget(tag_id:) ->
+      json.object([
+        #("$type", json.string("Tag")),
+        #("tagId", json.string(uuid.to_string(tag_id))),
+      ])
+    TransferTarget -> json.string("Transfer")
   }
 }
 

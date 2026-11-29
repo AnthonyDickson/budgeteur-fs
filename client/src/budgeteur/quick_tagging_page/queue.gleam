@@ -5,7 +5,7 @@ import budgeteur/shared/money
 import budgeteur/shared/uuid as uuid_codec
 import gleam/dynamic/decode
 import gleam/json
-import gleam/option.{type Option, None, Some}
+import gleam/option.{type Option, None}
 import gleam/time/calendar.{type Date}
 import youid/uuid.{type Uuid}
 
@@ -66,7 +66,7 @@ pub fn decoder() -> decode.Decoder(Queue) {
 }
 
 fn suggestion_count_decoder() -> decode.Decoder(SuggestionCount) {
-  use target <- decode.then(target_decoder())
+  use target <- decode.field("target", target_decoder())
   use count <- decode.field("count", decode.int)
   decode.success(SuggestionCount(target:, count:))
 }
@@ -97,45 +97,48 @@ fn transaction_decoder() -> decode.Decoder(QueuedTransaction) {
 }
 
 fn suggestion_decoder() -> decode.Decoder(Suggestion) {
-  use target <- decode.then(target_decoder())
+  use target <- decode.field("target", target_decoder())
   use pattern <- decode.field("pattern", decode.string)
   decode.success(Suggestion(target:, pattern:))
 }
 
-/// The server sends a target as a kind and an optional tag id, since its
-/// OpenAPI document cannot describe a union with fields.
+/// The server sends a target as a union: `"Transfer"`, or an object naming
+/// the `Tag` case in `$type` with its `tagId`.
 fn target_decoder() -> decode.Decoder(Target) {
-  use kind <- decode.field("target", decode.string)
-  use tag_id <- decode.optional_field(
-    "tagId",
-    None,
-    decode.optional(uuid_codec.decoder()),
-  )
-  case kind, tag_id {
-    "Tag", Some(tag_id) -> decode.success(TagTarget(tag_id))
-    "Transfer", None -> decode.success(TransferTarget)
-    _, _ -> decode.failure(TransferTarget, "Target")
+  let transfer = {
+    use name <- decode.then(decode.string)
+    case name {
+      "Transfer" -> decode.success(TransferTarget)
+      _ -> decode.failure(TransferTarget, "Target")
+    }
+  }
+  let tag = {
+    use case_name <- decode.field("$type", decode.string)
+    case case_name {
+      "Tag" -> {
+        use tag_id <- decode.field("tagId", uuid_codec.decoder())
+        decode.success(TagTarget(tag_id))
+      }
+      _ -> decode.failure(TransferTarget, "Target")
+    }
+  }
+  decode.one_of(transfer, [tag])
+}
+
+/// The target as the server reads it, the shape `target_decoder` reads.
+pub fn target_to_json(target: Target) -> json.Json {
+  case target {
+    TagTarget(tag_id:) ->
+      json.object([
+        #("$type", json.string("Tag")),
+        #("tagId", json.string(uuid.to_string(tag_id))),
+      ])
+    TransferTarget -> json.string("Transfer")
   }
 }
 
-/// The target as query parameters, for filtering the queue by it.
-pub fn target_query(target: Target) -> List(#(String, String)) {
-  case target {
-    TagTarget(tag_id:) -> [
-      #("target", "Tag"),
-      #("tagId", uuid.to_string(tag_id)),
-    ]
-    TransferTarget -> [#("target", "Transfer")]
-  }
-}
-
-/// The target as request fields, for approving it.
-pub fn target_fields(target: Target) -> List(#(String, json.Json)) {
-  case target {
-    TagTarget(tag_id:) -> [
-      #("target", json.string("Tag")),
-      #("tagId", json.string(uuid.to_string(tag_id))),
-    ]
-    TransferTarget -> [#("target", json.string("Transfer"))]
-  }
+/// The request for the queue: all of it, or only the transactions suggested
+/// the filter's target.
+pub fn request_json(filter: Option(Target)) -> json.Json {
+  json.object([#("target", json.nullable(filter, target_to_json))])
 }

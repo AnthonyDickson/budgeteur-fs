@@ -475,7 +475,7 @@ pub fn init_asks_for_today_then_searches_test() {
   let #(_, effect, _) =
     transaction_page.update(model, transaction_page.ClientGotToday(today()))
   let assert effect.HttpRequest(method:, url:, body:, ..) = effect
-  method |> should.equal(http_effect.Post)
+  method |> should.equal(http_effect.Query)
   url |> should.equal("/api/transactions/search")
   body |> string.contains("\"today\":\"2026-03-15\"") |> should.be_true
   body |> string.contains("\"cursor\":null") |> should.be_true
@@ -1041,7 +1041,7 @@ pub fn the_filters_button_toggles_the_panel_test() {
   closed.filters_open |> should.be_false
 }
 
-pub fn choosing_an_account_or_tag_searches_with_its_state_and_id_test() {
+pub fn choosing_an_account_or_tag_searches_with_its_union_test() {
   let assert Ok(id) = uuid.from_string("00000000-0000-0000-0000-0000000000aa")
 
   let #(_, effect, _) =
@@ -1052,7 +1052,7 @@ pub fn choosing_an_account_or_tag_searches_with_its_state_and_id_test() {
   let assert effect.HttpRequest(body:, ..) = effect
   body
   |> string.contains(
-    "\"account\":{\"state\":\"Account\",\"id\":\"00000000-0000-0000-0000-0000000000aa\"}",
+    "\"account\":{\"$type\":\"Account\",\"accountId\":\"00000000-0000-0000-0000-0000000000aa\"}",
   )
   |> should.be_true
 
@@ -1063,7 +1063,7 @@ pub fn choosing_an_account_or_tag_searches_with_its_state_and_id_test() {
     )
   let assert effect.HttpRequest(body:, ..) = effect
   body
-  |> string.contains("\"tag\":{\"state\":\"WithoutTag\",\"id\":null}")
+  |> string.contains("\"tag\":\"WithoutTag\"")
   |> should.be_true
 }
 

@@ -124,10 +124,12 @@ A domain entity has up to three other representations, each kept separate:
 
 The row mapping (a slice's codec) and the response mapping are separate modules
 because they have different dependencies and change for different reasons. DB
-columns never reach the API. DTOs hold primitives and unions whose cases have no
-fields, never refined types. A union is serialised as its case name, so JSON
-encoding and OpenAPI schema generation need no custom code per type, and a
-request naming an unknown case fails to decode with a `400`.
+columns never reach the API. DTOs hold primitives and unions, never refined
+types. A union is serialised in `System.Text.Json`'s shape (a case without
+fields is its name), so JSON encoding and OpenAPI schema generation need no
+custom code per type, and a request naming an unknown case fails to decode with
+a `400`. A read whose criteria are structured, such as a search, takes them as a
+body with the `QUERY` method.
 
 ### JSON
 
@@ -139,7 +141,7 @@ conventions, the contract states the convention:
   case-sensitive.
 - A field that is not an `option` is required and must not be `null`, which a
   request violating gets a `400` for. An `option` field may be `null` or
-  missing.
+  missing. A union case's fields are required.
 - Decimals and 64-bit integers are strings ([money](#money)).
 
 ### Errors
