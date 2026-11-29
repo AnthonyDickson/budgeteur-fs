@@ -18,7 +18,7 @@ services:
       start_period: 10s
 
   server:
-    image: mcr.microsoft.com/dotnet/sdk:10.0
+    image: mcr.microsoft.com/dotnet/sdk:11.0
     container_name: budgeteur-fs-server-e2e
     network_mode: "host"
     working_dir: /src/server/src/Budgeteur

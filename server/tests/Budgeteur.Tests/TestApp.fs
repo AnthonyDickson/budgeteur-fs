@@ -27,7 +27,7 @@ module private TestClaims =
 type TestAppConfig = {
     EndpointProviders :
         (Budgeteur.Data.Db.QueryContextFactory
-                -> Oxpecker.RoutingTypes.Endpoint list) list
+            -> Oxpecker.RoutingTypes.Endpoint list) list
     CleanTables : string list
 }
 

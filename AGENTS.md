@@ -13,7 +13,7 @@ lands, wire (e.g. wire format).
 A self-hosted personal finance tracker: transactions, tags, tagging rules, a
 balance sheet, and a dashboard. The roadmap is in [TODO.md](TODO.md).
 
-- **Backend** (`server/`) — F# on .NET 10 with Oxpecker, SQLite, OIDC auth, and
+- **Backend** (`server/`) — F# on .NET 11 with Oxpecker, SQLite, OIDC auth, and
   OpenAPI. Organised as vertical slices.
 - **Frontend** (`client/`) — Gleam/Lustre SPA with Tailwind CSS v4 and Vite. MVU
   with an effect system that keeps `update` pure.

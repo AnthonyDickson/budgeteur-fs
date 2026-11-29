@@ -14,7 +14,7 @@
         {
           devShells.default = pkgs.mkShell {
             buildInputs = with pkgs; [
-              dotnet-sdk_10
+              dotnet-sdk_11
               nodejs_24
               gleam
               just
@@ -35,7 +35,7 @@
               fi
             '';
 
-            env.DOTNET_ROOT = "${pkgs.dotnet-sdk_10}";
+            env.DOTNET_ROOT = "${pkgs.dotnet-sdk_11}";
           };
         };
 

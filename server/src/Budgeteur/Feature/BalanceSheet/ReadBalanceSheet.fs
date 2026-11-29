@@ -136,10 +136,10 @@ module ReadBalanceSheet =
         (queryContext : QueryContextFactory)
         (userId : string)
         : Task<
-              BalanceSheet *
-              ItemValue list *
-              Account list *
-              (Guid * DateOnly) list
+            BalanceSheet *
+            ItemValue list *
+            Account list *
+            (Guid * DateOnly) list
            >
         =
         task {

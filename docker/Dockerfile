@@ -1,5 +1,5 @@
 # =====Build===== #
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 
 RUN apt-get update \
     && apt-get install -y ca-certificates curl gnupg just \
@@ -49,7 +49,7 @@ RUN RUNTIME=${RUNTIME} PUBLISH_DIR=/publish VERSION=${APP_VERSION} GIT_SHA=${GIT
 # self-contained .NET app, which is why the build targets musl
 # (linux-musl-x64). It provides the non-root `app` user (UID 1654), and
 # BusyBox's wget serves the container healthcheck.
-FROM mcr.microsoft.com/dotnet/runtime-deps:10.0-alpine AS runtime
+FROM mcr.microsoft.com/dotnet/runtime-deps:11.0-alpine AS runtime
 
 # Mount points for the database and logs. A fresh named volume copies the
 # ownership of the image directory it mounts over, so these must exist and be

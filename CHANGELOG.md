@@ -11,6 +11,7 @@ and this project adheres to
 ### Changed
 
 - Change import toast timeout to 30 seconds.
+- Upgrade the server to .NET 11.
 
 ## [1.0.0] - 2026-10-22
 
