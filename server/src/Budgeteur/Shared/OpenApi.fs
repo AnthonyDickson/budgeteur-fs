@@ -12,8 +12,9 @@ open System
 /// <para>
 /// Prefer the native <c>System.ComponentModel.DataAnnotations</c> attributes
 /// wherever they express the constraint: ASP.NET Core maps them onto JSON
-/// Schema keywords for free. Avoid <c>[&lt;Required&gt;]</c> on F# records -
-/// see <see cref="OpenApi.FSharpRecordSchemaTransformer"/>.
+/// Schema keywords for free. Avoid <c>[&lt;Required&gt;]</c> on F# records:
+/// the JSON contract already requires every field that is not an option (see
+/// <see cref="OpenApi.RequiredSchemaTransformer"/>).
 /// </para>
 /// <para>
 /// Use <see cref="SchemaHint.EnumAttribute"/> to document a string enum derived
@@ -56,9 +57,9 @@ module SchemaHint =
     /// <remarks>
     /// Decimals are encoded as JSON strings, so the published decimal schema is
     /// a <c>string</c> with a money pattern (see
-    /// <see cref="OpenApi.DecimalSchemaTransformer"/>). The pattern is signed
-    /// by default; set <c>NonNegative</c> to drop the sign, mirroring the
-    /// domain rule that a magnitude cannot be negative.
+    /// <see cref="OpenApi.StringNumberSchemaTransformer"/>). The pattern is
+    /// signed by default; set <c>NonNegative</c> to drop the sign, mirroring
+    /// the domain rule that a magnitude cannot be negative.
     /// </remarks>
     [<AttributeUsage(AttributeTargets.Class
                      ||| AttributeTargets.Struct
@@ -83,63 +84,33 @@ module OpenApi =
     open System.Reflection
     open System.Text.Json
     open System.Text.Json.Nodes
+    open System.Text.Json.Serialization.Metadata
     open System.Threading
     open System.Threading.Tasks
     open System.Xml.Linq
 
     open Budgeteur.Shared.Auth
     open Budgeteur.Shared.Config
-
-    let private isOptionType (t : Type) : bool =
-        if t.IsGenericType then
-            let definition = t.GetGenericTypeDefinition ()
-
-            definition = typedefof<option<_>>
-            || definition = typedefof<voption<_>>
-        else
-            false
+    open Budgeteur.Shared.Json
 
     /// <summary>
-    /// Marks non-option record fields as required and fixes string property
-    /// type inference in OpenAPI schemas.
+    /// Lists the properties the JSON contract requires. The schema exporter
+    /// treats every constructor parameter as required, including a record's
+    /// <c>option</c> fields, which the contract lets a request leave out.
     /// </summary>
-    type FSharpRecordSchemaTransformer () =
+    type RequiredSchemaTransformer () =
         interface IOpenApiSchemaTransformer with
             member _.TransformAsync
                 (schema, context, _cancellationToken : CancellationToken)
                 =
-                let jsonType = context.JsonTypeInfo.Type
-
-                if FSharpType.IsRecord jsonType then
-                    // The serialised names, which the naming policy may
-                    // change, not the record field names.
-                    let required =
+                if context.JsonTypeInfo.Kind = JsonTypeInfoKind.Object then
+                    schema.Required <-
                         context.JsonTypeInfo.Properties
-                        |> Seq.filter (fun property ->
-                            not (isOptionType property.PropertyType))
+                        |> Seq.filter _.IsRequired
                         |> Seq.map _.Name
                         |> HashSet<string>
 
-                    if required.Count > 0 then
-                        schema.Required <- required
-
-                if
-                    not (isNull context.JsonPropertyInfo)
-                    && context.JsonPropertyInfo.PropertyType = typeof<string>
-                then
-                    schema.Type <- JsonSchemaType.String
-
-                    if not (isNull schema.OneOf) then
-                        schema.OneOf.Clear ()
-
-                    if not (isNull schema.AnyOf) then
-                        schema.AnyOf.Clear ()
-
-                    if not (isNull schema.AllOf) then
-                        schema.AllOf.Clear ()
-
                 Task.CompletedTask
-
 
     /// <summary>
     /// Populates schema and property descriptions from F# XML doc comments
@@ -191,23 +162,23 @@ module OpenApi =
                 | Some summary -> schema.Description <- summary
                 | None -> ()
 
-                // Set field-level descriptions from <summary> on record fields
-                if FSharpType.IsRecord jsonType then
-                    for field in FSharpType.GetRecordFields jsonType do
-                        let fieldKey = $"P:%s{xmlTypeName}.%s{field.Name}"
+                // Set property descriptions from <summary> on record fields,
+                // under the names the JSON contract gives them
+                if context.JsonTypeInfo.Kind = JsonTypeInfoKind.Object then
+                    for property in context.JsonTypeInfo.Properties do
+                        match property.AttributeProvider with
+                        | :? MemberInfo as field ->
+                            let fieldKey = $"P:%s{xmlTypeName}.%s{field.Name}"
 
-                        let jsonName =
-                            JsonNamingPolicy.CamelCase.ConvertName field.Name
-
-                        match summaries.TryFind fieldKey with
-                        | Some summary ->
-                            if
+                            match summaries.TryFind fieldKey with
+                            | Some summary when
                                 not (isNull schema.Properties)
-                                && schema.Properties.ContainsKey jsonName
-                            then
-                                schema.Properties[jsonName].Description <-
+                                && schema.Properties.ContainsKey property.Name
+                                ->
+                                schema.Properties[property.Name].Description <-
                                     summary
-                        | None -> ()
+                            | _ -> ()
+                        | _ -> ()
 
                 Task.CompletedTask
 
@@ -246,17 +217,17 @@ module OpenApi =
                 Task.CompletedTask
 
     /// <summary>
-    /// Documents <c>decimal</c> as a JSON string using the money pattern,
-    /// because the JSON contract (<c>Shared/Json.fs</c>) encodes decimals as
-    /// strings and the client sends strings. The pattern allows
-    /// at most two fraction digits, matching the domain's rounding to cents. A
+    /// Documents the numbers the JSON contract (<c>Shared/Json.fs</c>) encodes
+    /// as strings. A <c>decimal</c> uses the money pattern, which allows at
+    /// most two fraction digits, matching the domain's rounding to cents; a
     /// property marked with
     /// <see cref="SchemaHint.DecimalAttribute.NonNegative"/> uses the unsigned
-    /// pattern.
+    /// pattern. An <c>int64</c> uses an integer pattern.
     /// </summary>
-    type DecimalSchemaTransformer () =
+    type StringNumberSchemaTransformer () =
         let signedPattern = @"^-?(?:0|[1-9]\d*)(?:\.\d{1,2})?$"
         let nonNegativePattern = @"^(?:0|[1-9]\d*)(?:\.\d{1,2})?$"
+        let integerPattern = @"^-?(?:0|[1-9]\d*)$"
 
         interface IOpenApiSchemaTransformer with
             member _.TransformAsync
@@ -285,6 +256,10 @@ module OpenApi =
                             nonNegativePattern
                         else
                             signedPattern
+                elif context.JsonTypeInfo.Type = typeof<int64> then
+                    schema.Type <- Nullable JsonSchemaType.String
+                    schema.Format <- null
+                    schema.Pattern <- integerPattern
 
                 Task.CompletedTask
 
@@ -298,16 +273,24 @@ module OpenApi =
         let oauth2AuthUrl = oauth2.AuthorizationUrl
         let oauth2TokenUrl = oauth2.TokenUrl
 
+        // The document describes the JSON contract the endpoints use.
+        services.ConfigureHttpJsonOptions (fun options ->
+            Json.configure options.SerializerOptions)
+        |> ignore
+
         services.AddOpenApi (fun options ->
             options.AddSchemaTransformer<FSharpOptionSchemaTransformer>()
             |> ignore
 
-            options.AddSchemaTransformer<FSharpRecordSchemaTransformer>()
+            options.AddSchemaTransformer<FSharpUnionSchemaTransformer>()
             |> ignore
 
+            options.AddSchemaTransformer<RequiredSchemaTransformer>() |> ignore
             options.AddSchemaTransformer<XmlDocSchemaTransformer>() |> ignore
             options.AddSchemaTransformer<SchemaHintTransformer>() |> ignore
-            options.AddSchemaTransformer<DecimalSchemaTransformer>() |> ignore
+
+            options.AddSchemaTransformer<StringNumberSchemaTransformer>()
+            |> ignore
 
             options.AddDocumentTransformer (fun doc _ _ ->
                 if isNull doc.Components then

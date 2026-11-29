@@ -211,6 +211,14 @@ let private configureBuilder
         |> ignore
     | None -> ()
 
+    // Before AddOxpecker, which registers its default only if none is set, so
+    // Oxpecker's JSON helpers follow the same contract as Json.read and
+    // Json.write.
+    builder.Services.AddSingleton<IJsonSerializer>(
+        SystemTextJsonSerializer Json.options
+    )
+    |> ignore
+
     builder.Services.AddRouting().AddOxpecker() |> ignore
 
     builder.Services.Configure<ForwardedHeadersOptions>
