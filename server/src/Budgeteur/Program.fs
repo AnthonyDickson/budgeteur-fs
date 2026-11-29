@@ -79,7 +79,17 @@ let private handleException
         task {
             try
                 return! next.Invoke ctx
-            with ex ->
+            with
+            | :? System.OperationCanceledException when
+                ctx.RequestAborted.IsCancellationRequested
+                ->
+                // The client went away, e.g. by leaving the page; the response
+                // cannot be sent, so nothing is written.
+                logger.LogDebug "The request was aborted by the client"
+
+                if not ctx.Response.HasStarted then
+                    ctx.Response.StatusCode <- 499
+            | ex ->
                 logger.LogError (ex, "An unhandled exception occurred")
 
                 ctx.Response.StatusCode <- 500
@@ -103,8 +113,7 @@ let private apiNotFound : RequestDelegate =
             Details = $"No API endpoint matches {ctx.Request.Path}"
             StatusCode = Some 404
             RequestId = ctx.TraceIdentifier
-        }
-        :> Task)
+        })
 
 let private configureForwardedHeaders
     (options : ForwardedHeadersOptions)

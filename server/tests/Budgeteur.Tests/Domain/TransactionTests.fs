@@ -17,7 +17,7 @@ module TransactionTests =
 
     /// FsCheck's default string generator can produce null, but the validation
     /// function assumes a non-null description. The endpoint guarantees that
-    /// via JSON decoding (Thoth rejects a null `description`), so the
+    /// via JSON decoding (the contract rejects a null `description`), so the
     /// properties sample only non-null strings. The null behaviour itself is
     /// pinned as an explicit example case rather than fuzzed.
     module Arbitraries =

@@ -274,9 +274,9 @@ module ReadReport =
     open Budgeteur.Data.Db
     open Budgeteur.Shared.ApiError
     open Budgeteur.Shared.Auth
-    open Budgeteur.Shared.Coders
     open Budgeteur.Shared.DomainError
     open Budgeteur.Shared.Endpoint
+    open Budgeteur.Shared.IsoDate
     open Budgeteur.Shared.Json
     open Budgeteur.Shared.RequestLogging
 
@@ -301,7 +301,7 @@ module ReadReport =
         (name : string)
         (value : string)
         : Validation<DateOnly, string> =
-        match Extra.DateOnly.tryParse value with
+        match IsoDate.tryParse value with
         | Some date -> Ok date
         | None ->
             Error [

@@ -80,8 +80,8 @@ type Cursor = { Date : DateOnly; Id : Guid }
 module Cursor =
     open System.Globalization
 
-    open Budgeteur.Shared.Coders
     open Budgeteur.Shared.DomainError
+    open Budgeteur.Shared.IsoDate
 
     /// <summary>The cursor as the client holds it. Opaque to the
     /// client.</summary>
@@ -97,9 +97,7 @@ module Cursor =
 
         match value.Split '_' with
         | [| date; id |] ->
-            match
-                Extra.DateOnly.tryParse date, Guid.TryParseExact (id, "D")
-            with
+            match IsoDate.tryParse date, Guid.TryParseExact (id, "D") with
             | Some date, (true, id) -> Ok { Date = date; Id = id }
             | _ -> malformed
         | _ -> malformed

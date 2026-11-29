@@ -247,8 +247,8 @@ module OpenApi =
 
     /// <summary>
     /// Documents <c>decimal</c> as a JSON string using the money pattern,
-    /// because the server encodes decimals as strings (Thoth's
-    /// <c>Encode.decimal</c>) and the client sends strings. The pattern allows
+    /// because the JSON contract (<c>Shared/Json.fs</c>) encodes decimals as
+    /// strings and the client sends strings. The pattern allows
     /// at most two fraction digits, matching the domain's rounding to cents. A
     /// property marked with
     /// <see cref="SchemaHint.DecimalAttribute.NonNegative"/> uses the unsigned

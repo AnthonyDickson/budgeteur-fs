@@ -14,9 +14,9 @@ module Auth =
     open Oxpecker
 
     open Budgeteur.Shared.ApiError
-    open Budgeteur.Shared.Coders
     open Budgeteur.Shared.Config
     open Budgeteur.Shared.DomainError
+    open Budgeteur.Shared.Json
 
     [<Literal>]
     let LoginPath = "/login"
@@ -56,18 +56,13 @@ module Auth =
                 else
                     ctx.SetStatusCode 401
 
-                    ctx.Response.ContentType <-
-                        "application/json; charset=utf-8"
-
                     return!
-                        ctx.Response.WriteAsync (
-                            Encode.toStringAuto {
-                                Error = "Unauthorized"
-                                Details = "Authentication required"
-                                StatusCode = Some 401
-                                RequestId = ctx.TraceIdentifier
-                            }
-                        )
+                        Json.write ctx {
+                            Error = "Unauthorized"
+                            Details = "Authentication required"
+                            StatusCode = Some 401
+                            RequestId = ctx.TraceIdentifier
+                        }
             }
 
     let private requireAuth : EndpointMiddleware = requirePolicy policyName

@@ -127,6 +127,19 @@ because they have different dependencies and change for different reasons. DB
 columns never reach the API. Because DTOs hold only primitives, JSON encoding
 and OpenAPI schema generation need no custom code per type.
 
+### JSON
+
+Request and response bodies are serialised with `System.Text.Json` through one
+contract in `Shared/`. Where the serialiser's defaults differ from the API's
+conventions, the contract states the convention:
+
+- Record fields are camelCase; union case names are kept as declared. Names are
+  case-sensitive.
+- A field that is not an `option` is required and must not be `null`, which a
+  request violating gets a `400` for. An `option` field may be `null` or
+  missing.
+- Decimals and 64-bit integers are strings ([money](#money)).
+
 ### Errors
 
 Failures are values of one closed union, `DomainError`, and every handler

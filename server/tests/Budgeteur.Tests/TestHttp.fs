@@ -2,16 +2,17 @@ namespace Budgeteur.Tests
 
 open System.Net.Http
 open System.Text
+open System.Text.Json
 open Expecto
 
-open Budgeteur.Shared.Coders
+open Budgeteur.Shared.Json
 
 /// JSON helpers for driving the test HTTP client. Each builds a UTF-8 JSON body
 /// from the given value and sends it with the corresponding HTTP method.
 module TestHttp =
 
     let postJson (client : HttpClient) (url : string) (value : 'T) =
-        let json = Encode.toStringAuto value
+        let json = JsonSerializer.Serialize (value, Json.options)
 
         let content =
             new StringContent (json, Encoding.UTF8, "application/json")
@@ -19,7 +20,7 @@ module TestHttp =
         client.PostAsync (url, content)
 
     let putJson (client : HttpClient) (url : string) (value : 'T) =
-        let json = Encode.toStringAuto value
+        let json = JsonSerializer.Serialize (value, Json.options)
 
         let content =
             new StringContent (json, Encoding.UTF8, "application/json")
@@ -27,7 +28,7 @@ module TestHttp =
         client.PutAsync (url, content)
 
     let patchJson (client : HttpClient) (url : string) (value : 'T) =
-        let json = Encode.toStringAuto value
+        let json = JsonSerializer.Serialize (value, Json.options)
 
         let content =
             new StringContent (json, Encoding.UTF8, "application/json")
@@ -45,9 +46,10 @@ module TestHttp =
         async {
             let! body = response.Content.ReadAsStringAsync () |> Async.AwaitTask
 
-            match Decode.fromStringAuto<'T> body with
-            | Ok value -> return value
-            | Error error -> return failtest error
+            try
+                return JsonSerializer.Deserialize<'T>(body, Json.options)
+            with :? JsonException as ex ->
+                return failtest ex.Message
         }
 
 /// Data that tests in several slices need to set up.

@@ -14,16 +14,16 @@ module DeleteBalanceObservation =
     open Budgeteur.Data.Db
     open Budgeteur.Shared.ApiError
     open Budgeteur.Shared.Auth
-    open Budgeteur.Shared.Coders
     open Budgeteur.Shared.DomainError
     open Budgeteur.Shared.Endpoint
+    open Budgeteur.Shared.IsoDate
     open Budgeteur.Shared.RequestLogging
 
     [<Literal>]
     let Path = "/api/accounts/{%O:guid}/observations/{%s}"
 
     let private parseAsOf (asOf : string) =
-        Extra.DateOnly.tryParse asOf
+        IsoDate.tryParse asOf
         |> Result.requireSome (
             ValidationFailed
                 $"The as-of date must be in the format yyyy-MM-dd, got '{asOf}'"

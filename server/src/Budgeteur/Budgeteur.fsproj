@@ -21,13 +21,13 @@
     <Compile Include="Shared/ApiError.fs" />
     <Compile Include="Shared/DomainError.fs" />
     <Compile Include="Shared/RequestLogging.fs" />
-    <Compile Include="Shared/Coders.fs" />
+    <Compile Include="Shared/Json.fs" />
     <Compile Include="Shared/Config.fs" />
     <Compile Include="Shared/Clock.fs" />
+    <Compile Include="Shared/IsoDate.fs" />
     <Compile Include="Shared/Logging.fs" />
     <Compile Include="Shared/Auth.fs" />
     <Compile Include="Shared/OpenApi.fs" />
-    <Compile Include="Shared/Json.fs" />
     <Compile Include="Shared/Endpoint.fs" />
 
     <Compile Include="Domain/Money.fs" />
@@ -178,7 +178,6 @@
     <PackageReference Include="Oxpecker.OpenApi" />
     <PackageReference Include="Scalar.AspNetCore" />
     <PackageReference Include="Serilog.AspNetCore" />
-    <PackageReference Include="Thoth.Json.Net" />
     <PackageReference Include="dbup-sqlite" />
     <PackageReference Include="Microsoft.Data.Sqlite" />
     <PackageReference Include="SqlHydra.Query" />

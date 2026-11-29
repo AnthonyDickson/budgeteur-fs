@@ -50,6 +50,18 @@ module Endpoint =
                             "The request is larger than the server accepts. \
                             Send less at a time."
                     )
+            // The client went away, so there is nothing to answer. The
+            // cancellation propagates to the global handler, which logs no
+            // error; 499 is the status proxies log for it.
+            | :? System.OperationCanceledException when
+                ctx.RequestAborted.IsCancellationRequested
+                ->
+                if not ctx.Response.HasStarted then
+                    ctx.Response.StatusCode <- 499
+
+                return!
+                    Task.FromCanceled<Result<unit, DomainError>>
+                        ctx.RequestAborted
             | exn -> return Error (UnhandledException exn)
         }
 

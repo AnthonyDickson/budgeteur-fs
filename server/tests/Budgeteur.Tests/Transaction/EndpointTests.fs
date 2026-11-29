@@ -4,13 +4,14 @@ module EndpointTests =
     open System
     open System.Net
     open System.Net.Http
+    open System.Text.Json
     open Expecto
     open Microsoft.Data.Sqlite
 
     open Budgeteur.Feature.Tag
     open Budgeteur.Feature.Transaction
     open Budgeteur.Shared.Clock
-    open Budgeteur.Shared.Coders
+    open Budgeteur.Shared.Json
     open Budgeteur.Tests
 
     /// A valid create request payload. No id is supplied, matching the
@@ -113,7 +114,10 @@ module EndpointTests =
                 use app = newApp ()
 
                 let json =
-                    Encode.toStringAuto (request "Groceries" 42.50m)
+                    JsonSerializer.Serialize (
+                        request "Groceries" 42.50m,
+                        Json.options
+                    )
                     |> fun json ->
                         json.Replace ("\"2026-03-08\"", "\"03/08/2026\"")
 

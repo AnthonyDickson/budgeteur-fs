@@ -37,7 +37,7 @@ module DomainError =
                 // TODO: Is there a way to remove this exception? Maybe have the
                 // validation functions return a scalar value (e.g. just a
                 // string)? It would be nice if this could have nice error
-                // messages like Thoth.
+                // messages like a JSON decoder's.
                 | other -> failwithf $"unexpected domain error: {other}")
             |> fun errorStrings -> String.Join ("\n", errorStrings)
             |> ValidationFailed
