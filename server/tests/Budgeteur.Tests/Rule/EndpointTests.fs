@@ -6,6 +6,7 @@ module EndpointTests =
     open System.Net.Http
     open Expecto
 
+    open Budgeteur.Domain.Tag
     open Budgeteur.Feature.Rule
     open Budgeteur.Feature.Tag
     open Budgeteur.Tests
@@ -38,13 +39,13 @@ module EndpointTests =
                 use app = newApp ()
                 use otherUser = app.ClientForUser "other-user"
 
-                let! tagId = Seed.tag app.Client "Coffee" "Expense"
+                let! tagId = Seed.tag app.Client "Coffee" TagKind.Expense
                 let! created = createRule app.Client "STARBUCKS" tagId
                 let! created = TestHttp.readJson<RuleResponse> created
 
                 // A body that is valid for the other user, so only the rule's
                 // owner decides the outcome.
-                let! otherTagId = Seed.tag otherUser "Coffee" "Expense"
+                let! otherTagId = Seed.tag otherUser "Coffee" TagKind.Expense
 
                 let replacement : UpdateRule.UpdateRuleRequest = {
                     Pattern = "HIJACKED"
@@ -67,8 +68,8 @@ module EndpointTests =
                 use app = newApp ()
                 use otherUser = app.ClientForUser "other-user"
 
-                let! coffee = Seed.tag app.Client "Coffee" "Expense"
-                let! dining = Seed.tag app.Client "Dining" "Expense"
+                let! coffee = Seed.tag app.Client "Coffee" TagKind.Expense
+                let! dining = Seed.tag app.Client "Dining" TagKind.Expense
                 let! _ = createRule app.Client "STARBUCKS" coffee
                 let! _ = createRule app.Client "CAFÉ" coffee
 
@@ -82,7 +83,7 @@ module EndpointTests =
                         HttpStatusCode.BadRequest
                         $"'{pattern}' should collide under another tag"
 
-                let! otherTag = Seed.tag otherUser "Coffee" "Expense"
+                let! otherTag = Seed.tag otherUser "Coffee" TagKind.Expense
                 let! otherUsers = createRule otherUser "STARBUCKS" otherTag
 
                 Expect.equal
@@ -96,7 +97,7 @@ module EndpointTests =
             <| async {
                 use app = newApp ()
 
-                let! tagId = Seed.tag app.Client "Coffee" "Expense"
+                let! tagId = Seed.tag app.Client "Coffee" TagKind.Expense
                 let! _ = createRule app.Client "STARBUCKS" tagId
                 let! created = createRule app.Client "MUFFIN BREAK" tagId
                 let! created = TestHttp.readJson<RuleResponse> created
@@ -132,7 +133,7 @@ module EndpointTests =
                 use app = newApp ()
                 use otherUser = app.ClientForUser "other-user"
 
-                let! tagId = Seed.tag app.Client "Coffee" "Expense"
+                let! tagId = Seed.tag app.Client "Coffee" TagKind.Expense
                 let! response = createRule otherUser "STARBUCKS" tagId
 
                 Expect.equal
@@ -145,7 +146,7 @@ module EndpointTests =
                 "a tag rule needs a tag id and a transfer rule rejects one"
             <| async {
                 use app = newApp ()
-                let! tagId = Seed.tag app.Client "Coffee" "Expense"
+                let! tagId = Seed.tag app.Client "Coffee" TagKind.Expense
 
                 let post target tagId =
                     TestHttp.postJson
@@ -199,7 +200,7 @@ module EndpointTests =
                 "deleting a tag deletes its rules but not transfer rules"
             <| async {
                 use app = newApp ()
-                let! tagId = Seed.tag app.Client "Coffee" "Expense"
+                let! tagId = Seed.tag app.Client "Coffee" TagKind.Expense
                 let! _ = createRule app.Client "STARBUCKS" tagId
 
                 let! _ =

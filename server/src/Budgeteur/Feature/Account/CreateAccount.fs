@@ -22,7 +22,6 @@ module CreateAccount =
     open Budgeteur.Shared.DomainError
     open Budgeteur.Shared.Endpoint
     open Budgeteur.Shared.Json
-    open Budgeteur.Shared.OpenApi
     open Budgeteur.Shared.RequestLogging
 
     /// <summary>Payload for creating an account. The id is generated
@@ -39,8 +38,7 @@ module CreateAccount =
         Number : string option
 
         /// <summary>Whether the account is current or non-current.</summary>
-        [<SchemaHint.Enum(typeof<Term>)>]
-        Term : string
+        Term : Term
 
         /// <summary>The account's opening balance, or none to leave it
         /// unknown.</summary>

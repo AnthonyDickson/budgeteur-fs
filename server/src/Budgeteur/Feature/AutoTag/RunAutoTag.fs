@@ -7,8 +7,7 @@ type RunAutoTagRequest = {
     /// <summary>TagUntagged applies rules to untagged transactions only. Retag
     /// recomputes every transaction without a manual tag, so rule tags may
     /// change or be cleared.</summary>
-    [<SchemaHint.Enum(typeof<AutoTagAction>)>]
-    Action : string
+    Action : AutoTagAction
 }
 
 /// <summary>How many transactions a run changed.</summary>
@@ -138,14 +137,10 @@ module RunAutoTag =
                 let! userId = Auth.getUserId ctx
                 let! (req : RunAutoTagRequest) = Json.read ctx
 
-                let! action =
-                    AutoTagAction.parse req.Action
-                    |> Result.mapError ValidationFailed
-
-                let! counts = run queryContext userId action
+                let! counts = run queryContext userId req.Action
 
                 log.Info (
-                    $"Auto-tagged with %s{req.Action}: %i{counts.Tagged} \
+                    $"Auto-tagged with %A{req.Action}: %i{counts.Tagged} \
                     tagged, %i{counts.Changed} changed, %i{counts.Cleared} \
                     cleared",
                     LogProp.prop "tagged" counts.Tagged,

@@ -3,7 +3,6 @@ namespace Budgeteur.Feature.Transaction
 open System
 
 open Budgeteur.Domain.Categorisation
-open Budgeteur.Shared.OpenApi
 
 /// <summary>A transaction's tag and where it came from.</summary>
 type TransactionTagResponse = {
@@ -14,8 +13,7 @@ type TransactionTagResponse = {
     /// or by choosing one (Accepted), or a rule (Rule). Re-tag recomputes only
     /// rule tags. Detected is reserved for transfers, which have no
     /// tag.</summary>
-    [<SchemaHint.Enum(typeof<Source>)>]
-    Source : string
+    Source : Source
 }
 
 /// <summary>A transaction as returned by the API.</summary>
@@ -67,10 +65,7 @@ module TransactionResponse =
         Tag =
             match categorisation with
             | Some (Categorisation.Tagged (tagId, source)) ->
-                Some {
-                    Id = tagId
-                    Source = Source.toString source
-                }
+                Some { Id = tagId; Source = source }
             | Some Categorisation.Dismissed
             | Some (Categorisation.Transfer _)
             | None -> None

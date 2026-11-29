@@ -6,6 +6,8 @@ module ResetUserDataTests =
     open System.Net.Http
     open Expecto
 
+    open Budgeteur.Domain.Side
+    open Budgeteur.Domain.Term
     open Budgeteur.Feature.BalanceSheet
     open Budgeteur.Feature.TestSupport
     open Budgeteur.Feature.Transaction
@@ -31,8 +33,8 @@ module ResetUserDataTests =
 
     let private item : CreateBalanceSheetItemRequest = {
         Name = "Chequing"
-        Side = "Asset"
-        Term = "Current"
+        Side = Side.Asset
+        Term = Term.Current
         Value = 2000m
         AsOf = DateOnly (2026, 3, 8)
     }

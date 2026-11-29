@@ -6,7 +6,6 @@ open System.ComponentModel.DataAnnotations
 open Budgeteur.Domain.Account
 open Budgeteur.Domain.Money
 open Budgeteur.Domain.Term
-open Budgeteur.Shared.OpenApi
 
 /// <summary>An account's current balance: its latest observation.</summary>
 type AccountBalanceResponse = {
@@ -48,8 +47,7 @@ type AccountResponse = {
     Number : string option
 
     /// <summary>Whether the account is current or non-current.</summary>
-    [<SchemaHint.Enum(typeof<Term>)>]
-    Term : string
+    Term : Term
 
     /// <summary>The current balance, or none when the balance is
     /// unknown.</summary>
@@ -74,7 +72,7 @@ module AccountResponse =
             Id = account.Id
             Name = AccountName.value account.Name
             Number = account.Number |> Option.map AccountNumber.value
-            Term = Term.toString account.Term
+            Term = account.Term
             Balance =
                 accountBalance.Current
                 |> Option.map (fun observation -> {

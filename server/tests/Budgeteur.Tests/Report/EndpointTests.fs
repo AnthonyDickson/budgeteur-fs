@@ -6,6 +6,8 @@ module EndpointTests =
     open System.Net.Http
     open Expecto
 
+    open Budgeteur.Domain.Side
+    open Budgeteur.Domain.Term
     open Budgeteur.Feature.BalanceSheet
     open Budgeteur.Feature.Report
     open Budgeteur.Feature.Transaction
@@ -46,8 +48,8 @@ module EndpointTests =
                         CreateBalanceSheetItem.Path
                         ({
                             Name = "House"
-                            Side = "Asset"
-                            Term = "NonCurrent"
+                            Side = Side.Asset
+                            Term = Term.NonCurrent
                             Value = 400000m
                             AsOf = DateOnly (2026, 1, 10)
                         }

@@ -8,6 +8,8 @@ module EndpointTests =
     open Expecto
     open Microsoft.Data.Sqlite
 
+    open Budgeteur.Domain.Categorisation
+    open Budgeteur.Domain.Tag
     open Budgeteur.Feature.Tag
     open Budgeteur.Feature.Transaction
     open Budgeteur.Shared.Clock
@@ -324,7 +326,7 @@ module EndpointTests =
 
                 use otherUser = app.ClientForUser "other-user"
 
-                let! tagId = Seed.tag app.Client "Salary" "Income"
+                let! tagId = Seed.tag app.Client "Salary" TagKind.Income
 
                 let! response =
                     TestHttp.postJson otherUser CreateTransaction.Path {
@@ -342,8 +344,8 @@ module EndpointTests =
             testCaseAsync "the tag source follows the user's edits"
             <| async {
                 use app = newAppWithTags ()
-                let! groceries = Seed.tag app.Client "Groceries" "Expense"
-                let! dining = Seed.tag app.Client "Dining" "Expense"
+                let! groceries = Seed.tag app.Client "Groceries" TagKind.Expense
+                let! dining = Seed.tag app.Client "Dining" TagKind.Expense
 
                 let! created =
                     create app.Client {
@@ -353,7 +355,10 @@ module EndpointTests =
 
                 Expect.equal
                     created.Tag
-                    (Some { Id = groceries; Source = "Manual" })
+                    (Some {
+                        Id = groceries
+                        Source = Source.Manual
+                    })
                     "a tag set on create should be manual"
 
                 let! all =
@@ -398,14 +403,14 @@ module EndpointTests =
 
                 Expect.equal
                     sameTag
-                    (Some { Id = groceries; Source = "Rule" })
+                    (Some { Id = groceries; Source = Source.Rule })
                     "keeping the tag should keep its source"
 
                 let! otherTag = update (Some dining)
 
                 Expect.equal
                     otherTag
-                    (Some { Id = dining; Source = "Manual" })
+                    (Some { Id = dining; Source = Source.Manual })
                     "a different tag should be manual"
 
                 let! cleared = update None
@@ -415,7 +420,7 @@ module EndpointTests =
             testCaseAsync "a transfer cannot have a tag"
             <| async {
                 use app = newAppWithTags ()
-                let! groceries = Seed.tag app.Client "Groceries" "Expense"
+                let! groceries = Seed.tag app.Client "Groceries" TagKind.Expense
 
                 let! created =
                     create app.Client {
@@ -455,7 +460,7 @@ module EndpointTests =
                 "marking a transfer replaces the tag and unmarking clears it"
             <| async {
                 use app = newAppWithTags ()
-                let! groceries = Seed.tag app.Client "Groceries" "Expense"
+                let! groceries = Seed.tag app.Client "Groceries" TagKind.Expense
 
                 let! created =
                     create app.Client {
@@ -492,7 +497,7 @@ module EndpointTests =
             testCaseAsync "deleting a tag untags its transactions"
             <| async {
                 use app = newAppWithTags ()
-                let! groceries = Seed.tag app.Client "Groceries" "Expense"
+                let! groceries = Seed.tag app.Client "Groceries" TagKind.Expense
 
                 let! created =
                     create app.Client {

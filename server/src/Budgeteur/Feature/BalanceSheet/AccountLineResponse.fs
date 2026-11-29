@@ -21,12 +21,10 @@ type AccountLineResponse = {
 
     /// <summary>Asset when the balance is zero or more, liability when it is
     /// negative.</summary>
-    [<SchemaHint.Enum(typeof<Side>)>]
-    Side : string
+    Side : Side
 
     /// <summary>Whether the account is current or non-current.</summary>
-    [<SchemaHint.Enum(typeof<Term>)>]
-    Term : string
+    Term : Term
 
     /// <summary>The magnitude of the current balance. Direction is implied by
     /// Side.</summary>
@@ -51,8 +49,7 @@ type UnknownBalanceResponse = {
     Number : string option
 
     /// <summary>Whether the account is current or non-current.</summary>
-    [<SchemaHint.Enum(typeof<Term>)>]
-    Term : string
+    Term : Term
 }
 
 /// <summary>A closed account's transactions after its close date.</summary>
@@ -77,8 +74,7 @@ type ClosedAccountResponse = {
     Number : string option
 
     /// <summary>Whether the account is current or non-current.</summary>
-    [<SchemaHint.Enum(typeof<Term>)>]
-    Term : string
+    Term : Term
 
     /// <summary>The date the account was closed.</summary>
     ClosedOn : DateOnly
@@ -105,8 +101,8 @@ module AccountLineResponse =
                 Name = AccountName.value account.Account.Name
                 Number =
                     account.Account.Number |> Option.map AccountNumber.value
-                Side = Side.toString side
-                Term = Term.toString account.Account.Term
+                Side = side
+                Term = account.Account.Term
                 Balance = balance
                 AsOf = current.AsOf
             })
@@ -118,7 +114,7 @@ module UnknownBalanceResponse =
         Id = account.Id
         Name = AccountName.value account.Name
         Number = account.Number |> Option.map AccountNumber.value
-        Term = Term.toString account.Term
+        Term = account.Term
     }
 
 module ClosedAccountResponse =
@@ -136,7 +132,7 @@ module ClosedAccountResponse =
             Id = account.Id
             Name = AccountName.value account.Name
             Number = account.Number |> Option.map AccountNumber.value
-            Term = Term.toString account.Term
+            Term = account.Term
             ClosedOn = closedOn
             TransactionsAfterClose =
                 TransactionsAfterClose.ofDates transactionDates

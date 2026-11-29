@@ -21,7 +21,6 @@ module UpdateAccount =
     open Budgeteur.Shared.DomainError
     open Budgeteur.Shared.Endpoint
     open Budgeteur.Shared.Json
-    open Budgeteur.Shared.OpenApi
     open Budgeteur.Shared.RequestLogging
 
     /// <summary>Payload for updating an account's details. Balances are
@@ -38,8 +37,7 @@ module UpdateAccount =
         Number : string option
 
         /// <summary>Whether the account is current or non-current.</summary>
-        [<SchemaHint.Enum(typeof<Term>)>]
-        Term : string
+        Term : Term
     }
 
     [<Literal>]

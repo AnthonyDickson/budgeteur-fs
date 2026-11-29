@@ -5,6 +5,8 @@ open System.Text
 open System.Text.Json
 open Expecto
 
+open Budgeteur.Domain.Tag
+open Budgeteur.Domain.Term
 open Budgeteur.Shared.Json
 
 /// JSON helpers for driving the test HTTP client. Each builds a UTF-8 JSON body
@@ -65,12 +67,12 @@ module Seed =
     let tag
         (client : HttpClient)
         (name : string)
-        (kind : string)
+        (kind : TagKind)
         : Async<Guid> =
         async {
             let request : CreateTag.CreateTagRequest = {
                 Name = name
-                Color = "Green"
+                Color = TagColor.Green
                 Kind = kind
             }
 
@@ -98,7 +100,7 @@ module Seed =
             let request : CreateAccount.CreateAccountRequest = {
                 Name = name
                 Number = None
-                Term = "Current"
+                Term = Term.Current
                 Balance =
                     balance
                     |> Option.map (fun (asOf, balance) -> {

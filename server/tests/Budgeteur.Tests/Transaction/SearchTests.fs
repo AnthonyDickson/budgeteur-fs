@@ -12,14 +12,14 @@ module SearchTests =
     let private anyCriteria : SearchCriteriaRequest = {
         Text = ""
         Dates = {
-            Preset = "AnyTime"
+            Preset = DatePreset.AnyTime
             From = None
             To = None
         }
         Account = { State = "Any"; Id = None }
         Tag = { State = "Any"; Id = None }
         Amount = {
-            Direction = "Any"
+            Direction = Direction.Any
             Minimum = None
             Maximum = None
         }
@@ -48,7 +48,7 @@ module SearchTests =
     let private date (year : int) (month : int) (day : int) =
         Some (DateOnly (year, month, day))
 
-    let private preset (today : DateOnly) (preset : string) =
+    let private preset (today : DateOnly) (preset : DatePreset) =
         let search =
             validSearch {
                 request {
@@ -67,14 +67,14 @@ module SearchTests =
     let private custom (from : DateOnly option) (``to`` : DateOnly option) = {
         anyCriteria with
             Dates = {
-                Preset = "Custom"
+                Preset = DatePreset.Custom
                 From = from
                 To = ``to``
             }
     }
 
     let private amount
-        (direction : string)
+        (direction : Direction)
         (minimum : decimal option)
         (maximum : decimal option)
         = {
@@ -142,12 +142,12 @@ module SearchTests =
                 let today = DateOnly (2026, 1, 15)
 
                 Expect.equal
-                    (preset today "ThisMonth")
+                    (preset today DatePreset.ThisMonth)
                     (date 2026 1 1, date 2026 1 31)
                     "this month"
 
                 Expect.equal
-                    (preset today "LastMonth")
+                    (preset today DatePreset.LastMonth)
                     (date 2025 12 1, date 2025 12 31)
                     "last month crosses the year"
 
@@ -156,12 +156,12 @@ module SearchTests =
                 let today = DateOnly (2026, 1, 15)
 
                 Expect.equal
-                    (preset today "ThisYear")
+                    (preset today DatePreset.ThisYear)
                     (date 2026 1 1, date 2026 12 31)
                     "this year"
 
                 Expect.equal
-                    (preset today "LastYear")
+                    (preset today DatePreset.LastYear)
                     (date 2025 1 1, date 2025 12 31)
                     "last year"
 
@@ -171,24 +171,24 @@ module SearchTests =
                 let april = DateOnly (2026, 4, 1)
 
                 Expect.equal
-                    (preset march "ThisFinancialYear")
+                    (preset march DatePreset.ThisFinancialYear)
                     (date 2025 4 1, date 2026 3 31)
                     "this financial year in March"
 
                 Expect.equal
-                    (preset march "LastFinancialYear")
+                    (preset march DatePreset.LastFinancialYear)
                     (date 2024 4 1, date 2025 3 31)
                     "last financial year in March"
 
                 Expect.equal
-                    (preset april "ThisFinancialYear")
+                    (preset april DatePreset.ThisFinancialYear)
                     (date 2026 4 1, date 2027 3 31)
                     "this financial year in April"
 
             testCase "any time has no days"
             <| fun () ->
                 Expect.equal
-                    (preset (DateOnly (2026, 1, 15)) "AnyTime")
+                    (preset (DateOnly (2026, 1, 15)) DatePreset.AnyTime)
                     (None, None)
                     "any time"
 
@@ -221,24 +221,12 @@ module SearchTests =
                 request {
                     anyCriteria with
                         Dates = {
-                            Preset = "ThisMonth"
+                            Preset = DatePreset.ThisMonth
                             From = date 2026 1 1
                             To = None
                         }
                 }
                 |> expectInvalid [ "Only custom dates" ]
-
-            testCase "an unknown preset is invalid"
-            <| fun () ->
-                request {
-                    anyCriteria with
-                        Dates = {
-                            Preset = "Fortnight"
-                            From = None
-                            To = None
-                        }
-                }
-                |> expectInvalid [ "Fortnight" ]
 
             testCase "account states take an id only for one account"
             <| fun () ->
@@ -302,7 +290,9 @@ module SearchTests =
             testCase "sizes are money"
             <| fun () ->
                 let search =
-                    validSearch (request (amount "Debit" (Some 50m) (Some 50m)))
+                    validSearch (
+                        request (amount Direction.Debit (Some 50m) (Some 50m))
+                    )
 
                 Expect.equal search.Direction Direction.Debit "direction"
 
@@ -311,25 +301,23 @@ module SearchTests =
                     (Some (Money.create 50m), Some (Money.create 50m))
                     "equal bounds"
 
-                request (amount "Any" (Some -1m) None)
+                request (amount Direction.Any (Some -1m) None)
                 |> expectInvalid [ "minimum cannot be negative" ]
 
-                request (amount "Any" None (Some 1.005m))
+                request (amount Direction.Any None (Some 1.005m))
                 |> expectInvalid [ "maximum can have at most two" ]
 
-                request (amount "Any" (Some 200m) (Some 50m))
+                request (amount Direction.Any (Some 200m) (Some 50m))
                 |> expectInvalid [ "minimum cannot be more than the maximum" ]
 
-                request (amount "Sideways" None None)
-                |> expectInvalid [ "Sideways" ]
 
             testCase "every failure is reported"
             <| fun () ->
                 request {
-                    amount "Sideways" None None with
+                    amount Direction.Any (Some -1m) None with
                         Account = { State = "Account"; Id = None }
                 }
-                |> expectInvalid [ "Sideways"; "needs an id" ]
+                |> expectInvalid [ "minimum cannot be negative"; "needs an id" ]
 
             testCase "a cursor round trips"
             <| fun () ->

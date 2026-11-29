@@ -144,6 +144,20 @@ module OpenApi =
         let getSummaries (asm : Assembly) : Map<string, string> =
             loadedDocs.GetOrAdd (asm.Location, fun _ -> tryLoadDoc asm)
 
+        /// A property whose type is a component, such as a union, becomes a
+        /// reference to it; ASP.NET Core writes this metadata as the
+        /// reference's description.
+        let describe (property : IOpenApiSchema) (summary : string) =
+            match property with
+            | :? OpenApiSchema as property ->
+                property.Description <- summary
+
+                if isNull property.Metadata then
+                    property.Metadata <- Dictionary<string, obj>()
+
+                property.Metadata["x-ref-description"] <- summary
+            | _ -> ()
+
         interface IOpenApiSchemaTransformer with
             member _.TransformAsync
                 (schema, context, _cancellationToken : CancellationToken)
@@ -175,7 +189,8 @@ module OpenApi =
                                 not (isNull schema.Properties)
                                 && schema.Properties.ContainsKey property.Name
                                 ->
-                                schema.Properties[property.Name].Description <-
+                                describe
+                                    schema.Properties[property.Name]
                                     summary
                             | _ -> ()
                         | _ -> ()

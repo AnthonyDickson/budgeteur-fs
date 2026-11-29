@@ -2,26 +2,30 @@ namespace Budgeteur.Tests.Tag
 
 module EndpointTests =
     open System.Net
+    open System.Text.Json
+    open System.Text.Json.Nodes
     open Expecto
 
+    open Budgeteur.Domain.Tag
     open Budgeteur.Feature.Tag
+    open Budgeteur.Shared.Json
     open Budgeteur.Tests
 
     let private createRequest
         (name : string)
-        (kind : string)
+        (kind : TagKind)
         : CreateTag.CreateTagRequest = {
         Name = name
-        Color = "Green"
+        Color = TagColor.Green
         Kind = kind
     }
 
     let private updateRequest
         (name : string)
-        (kind : string)
+        (kind : TagKind)
         : UpdateTag.UpdateTagRequest = {
         Name = name
-        Color = "Green"
+        Color = TagColor.Green
         Kind = kind
     }
 
@@ -39,7 +43,7 @@ module EndpointTests =
                     TestHttp.postJson
                         app.Client
                         CreateTag.Path
-                        (createRequest "Salary" "Income")
+                        (createRequest "Salary" TagKind.Income)
                     |> Async.AwaitTask
 
                 Expect.equal
@@ -51,14 +55,14 @@ module EndpointTests =
 
                 Expect.equal
                     created.Kind
-                    "Income"
+                    TagKind.Income
                     "create should return the kind"
 
                 let! updated =
                     TestHttp.putJson
                         app.Client
                         (TestHttp.itemPath UpdateTag.Path created.Id)
-                        (updateRequest "Salary" "Expense")
+                        (updateRequest "Salary" TagKind.Expense)
                     |> Async.AwaitTask
 
                 Expect.equal
@@ -76,7 +80,7 @@ module EndpointTests =
 
                 Expect.equal
                     read.Kind
-                    "Expense"
+                    TagKind.Expense
                     "the stored kind should be the updated one"
             }
 
@@ -85,7 +89,7 @@ module EndpointTests =
                 use app = newApp ()
                 use otherUser = app.ClientForUser "other-user"
 
-                let! id = Seed.tag app.Client "Salary" "Income"
+                let! id = Seed.tag app.Client "Salary" TagKind.Income
 
                 do!
                     Scoping.expectHiddenFrom
@@ -93,18 +97,23 @@ module EndpointTests =
                         otherUser
                         ReadAllTags.Path
                         (TestHttp.itemPath ReadTag.Path id)
-                        (updateRequest "Hijacked" "Expense")
+                        (updateRequest "Hijacked" TagKind.Expense)
             }
 
             testCaseAsync "an unknown kind is reported as a bad request"
             <| async {
                 use app = newApp ()
 
+                let body =
+                    JsonSerializer.SerializeToNode (
+                        createRequest "Transfers" TagKind.Expense,
+                        Json.options
+                    )
+
+                body["kind"] <- JsonValue.Create "Transfer"
+
                 let! response =
-                    TestHttp.postJson
-                        app.Client
-                        CreateTag.Path
-                        (createRequest "Transfers" "Transfer")
+                    TestHttp.postJson app.Client CreateTag.Path body
                     |> Async.AwaitTask
 
                 Expect.equal
@@ -123,11 +132,16 @@ module EndpointTests =
             <| async {
                 use app = newApp ()
 
+                let body =
+                    JsonSerializer.SerializeToNode (
+                        createRequest "Groceries" TagKind.Expense,
+                        Json.options
+                    )
+
+                body["color"] <- JsonValue.Create "#22C55E"
+
                 let! response =
-                    TestHttp.postJson app.Client CreateTag.Path {
-                        createRequest "Groceries" "Expense" with
-                            Color = "#22C55E"
-                    }
+                    TestHttp.postJson app.Client CreateTag.Path body
                     |> Async.AwaitTask
 
                 Expect.equal

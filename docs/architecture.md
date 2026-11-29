@@ -116,16 +116,18 @@ private case, defined with the record that owns the field. The only way in is a
 
 A domain entity has up to three other representations, each kept separate:
 
-| Representation | Shape                                 | Changes with     |
-| -------------- | ------------------------------------- | ---------------- |
-| Request DTO    | Raw primitives, validated by `create` | The API contract |
-| Response DTO   | Primitives only, encode-only          | The API contract |
-| Row            | Generated from the schema             | The schema       |
+| Representation | Shape                                        | Changes with     |
+| -------------- | -------------------------------------------- | ---------------- |
+| Request DTO    | Primitives and unions, validated by `create` | The API contract |
+| Response DTO   | Primitives and unions, encode-only           | The API contract |
+| Row            | Generated from the schema                    | The schema       |
 
 The row mapping (a slice's codec) and the response mapping are separate modules
 because they have different dependencies and change for different reasons. DB
-columns never reach the API. Because DTOs hold only primitives, JSON encoding
-and OpenAPI schema generation need no custom code per type.
+columns never reach the API. DTOs hold primitives and unions whose cases have no
+fields, never refined types. A union is serialised as its case name, so JSON
+encoding and OpenAPI schema generation need no custom code per type, and a
+request naming an unknown case fails to decode with a `400`.
 
 ### JSON
 

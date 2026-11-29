@@ -20,7 +20,6 @@ module UpdateTag =
     open Budgeteur.Shared.DomainError
     open Budgeteur.Shared.Endpoint
     open Budgeteur.Shared.Json
-    open Budgeteur.Shared.OpenApi
     open Budgeteur.Shared.RequestLogging
 
     /// <summary>Payload for updating a tag.</summary>
@@ -29,13 +28,11 @@ module UpdateTag =
         [<MaxLength(TagName.MaxLength)>]
         Name : string
         /// <summary>A Catppuccin accent colour, by name.</summary>
-        [<SchemaHint.Enum(typeof<TagColor>)>]
-        Color : string
+        Color : TagColor
 
         /// <summary>Which side of the income statement the tag's transactions
         /// are on. Changing it reclassifies the tag in every period.</summary>
-        [<SchemaHint.Enum(typeof<TagKind>)>]
-        Kind : string
+        Kind : TagKind
     }
 
     [<Literal>]
@@ -108,18 +105,11 @@ module UpdateTag =
 
                 let! name = TagName.create req.Name
 
-                let! color =
-                    TagColor.parse req.Color
-                    |> Result.mapError ValidationFailed
-
-                let! kind =
-                    TagKind.parse req.Kind |> Result.mapError ValidationFailed
-
                 let tag : Tag = {
                     Id = id
                     Name = name
-                    Color = color
-                    Kind = kind
+                    Color = req.Color
+                    Kind = req.Kind
                 }
 
                 do!

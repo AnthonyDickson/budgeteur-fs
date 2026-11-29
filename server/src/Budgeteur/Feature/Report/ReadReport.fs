@@ -30,11 +30,9 @@ type ReportSheetLineResponse = {
     Name : string
 
     /// <summary>For an account, from the sign of its balance.</summary>
-    [<SchemaHint.Enum(typeof<Side>)>]
-    Side : string
+    Side : Side
 
-    [<SchemaHint.Enum(typeof<Term>)>]
-    Term : string
+    Term : Term
 
     /// <summary>The magnitude of the line's value or balance. Direction is
     /// implied by Side.</summary>
@@ -78,7 +76,7 @@ type ReportLineResponse = {
 
     /// <summary>The tag's colour, a Catppuccin accent name, or none for an
     /// untagged line.</summary>
-    Color : string option
+    Color : TagColor option
 
     Amount : decimal
 
@@ -90,8 +88,7 @@ type ReportLineResponse = {
 /// <summary>The position and performance for one reporting period. See
 /// docs/reports.md.</summary>
 type ReportResponse = {
-    [<SchemaHint.Enum(typeof<Frequency>)>]
-    Frequency : string
+    Frequency : Frequency
 
     /// <summary>The period's name, e.g. "March 2026", "Q1 2026", "2026", or
     /// "2026/27".</summary>
@@ -166,8 +163,8 @@ module ReportResponse =
             |> List.map (fun item -> {
                 Id = item.Item.Id
                 Name = ItemName.value item.Item.Name
-                Side = Side.toString item.Item.Side
-                Term = Term.toString item.Item.Term
+                Side = item.Item.Side
+                Term = item.Item.Term
                 Amount = Value.value item.Current.Value
                 AsOf = item.Current.AsOf
             })
@@ -183,8 +180,8 @@ module ReportResponse =
                     {
                         Id = account.Account.Id
                         Name = AccountName.value account.Account.Name
-                        Side = Side.toString side
-                        Term = Term.toString account.Account.Term
+                        Side = side
+                        Term = account.Account.Term
                         Amount = amount
                         AsOf = current.AsOf
                     }))
@@ -211,7 +208,7 @@ module ReportResponse =
             tag
             |> Option.map (fun tag -> TagName.value tag.Name)
             |> Option.defaultValue untaggedName
-        Color = tag |> Option.map (fun tag -> TagColor.toString tag.Color)
+        Color = tag |> Option.map _.Color
         Amount = amount
         Share = share
     }
@@ -220,8 +217,7 @@ module ReportResponse =
         let statement = report.IncomeStatement
 
         {
-            Frequency =
-                Frequency.toString (ReportingPeriod.frequency report.Period)
+            Frequency = ReportingPeriod.frequency report.Period
             Label = ReportingPeriod.label report.Period
             From = ReportingPeriod.fromDate report.Period
             To = ReportingPeriod.toDate report.Period

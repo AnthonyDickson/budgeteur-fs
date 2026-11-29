@@ -8,6 +8,8 @@ module ClosingTests =
     open System.Net.Http
     open Expecto
 
+    open Budgeteur.Domain.Side
+    open Budgeteur.Domain.Term
     open Budgeteur.Feature.Account
     open Budgeteur.Feature.BalanceSheet
     open Budgeteur.Shared.Clock
@@ -22,8 +24,8 @@ module ClosingTests =
         async {
             let request : CreateBalanceSheetItemRequest = {
                 Name = name
-                Side = "Asset"
-                Term = "NonCurrent"
+                Side = Side.Asset
+                Term = Term.NonCurrent
                 Value = value
                 AsOf = DateOnly (2026, 1, 1)
             }
@@ -125,7 +127,10 @@ module ClosingTests =
                     TestHttp.putJson
                         app.Client
                         (TestHttp.itemPath UpdateBalanceSheetItem.Path house)
-                        ({ Name = "House"; Term = "NonCurrent" }
+                        ({
+                            Name = "House"
+                            Term = Term.NonCurrent
+                        }
                         : UpdateBalanceSheetItemRequest)
                     |> Async.AwaitTask
 

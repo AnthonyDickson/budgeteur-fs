@@ -6,6 +6,8 @@ module EndpointTests =
     open System.Net.Http
     open Expecto
 
+    open Budgeteur.Domain.Tag
+    open Budgeteur.Domain.Term
     open Budgeteur.Feature.Account
     open Budgeteur.Feature.Import
     open Budgeteur.Feature.Rule
@@ -80,7 +82,7 @@ module EndpointTests =
             <| async {
                 use app = newApp ()
 
-                let! dining = Seed.tag app.Client "Dining" "Expense"
+                let! dining = Seed.tag app.Client "Dining" TagKind.Expense
 
                 let ruleRequest : CreateRule.CreateRuleRequest = {
                     Pattern = "harbour cafe"
@@ -340,7 +342,7 @@ module EndpointTests =
                         ({
                             Name = "Everyday"
                             Number = Some "12-3456-789012-00"
-                            Term = "Current"
+                            Term = Term.Current
                             Balance = None
                         }
                         : CreateAccount.CreateAccountRequest)

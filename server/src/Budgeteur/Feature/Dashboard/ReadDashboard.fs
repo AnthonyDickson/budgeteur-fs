@@ -56,7 +56,7 @@ type MonthLineResponse = {
 
     /// <summary>The tag's colour, a Catppuccin accent name, or none for an
     /// untagged line.</summary>
-    Color : string option
+    Color : TagColor option
 
     /// <summary>Zero for a tag with nothing this month but an amount in the
     /// baseline.</summary>
@@ -193,7 +193,7 @@ module DashboardResponse =
             line.Tag
             |> Option.map (fun tag -> TagName.value tag.Name)
             |> Option.defaultValue untaggedName
-        Color = line.Tag |> Option.map (fun tag -> TagColor.toString tag.Color)
+        Color = line.Tag |> Option.map _.Color
         Amount = line.Amount
         Share = line.Share
         Baseline = line.Comparison |> Option.map _.Baseline

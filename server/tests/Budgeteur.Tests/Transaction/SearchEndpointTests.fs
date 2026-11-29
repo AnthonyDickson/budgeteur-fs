@@ -6,6 +6,7 @@ module SearchEndpointTests =
     open System.Net.Http
     open Expecto
 
+    open Budgeteur.Domain.Tag
     open Budgeteur.Feature.QuickTag
     open Budgeteur.Feature.Transaction
     open Budgeteur.Shared.Clock
@@ -26,14 +27,14 @@ module SearchEndpointTests =
     let private anyCriteria : SearchCriteriaRequest = {
         Text = ""
         Dates = {
-            Preset = "AnyTime"
+            Preset = DatePreset.AnyTime
             From = None
             To = None
         }
         Account = { State = "Any"; Id = None }
         Tag = { State = "Any"; Id = None }
         Amount = {
-            Direction = "Any"
+            Direction = Direction.Any
             Minimum = None
             Maximum = None
         }
@@ -129,7 +130,7 @@ module SearchEndpointTests =
         }
 
     let private amount
-        (direction : string)
+        (direction : Direction)
         (minimum : decimal option)
         (maximum : decimal option)
         = {
@@ -183,7 +184,7 @@ module SearchEndpointTests =
                     search app.Client {
                         anyCriteria with
                             Dates = {
-                                Preset = "Custom"
+                                Preset = DatePreset.Custom
                                 From = february 1
                                 To = february 28
                             }
@@ -197,7 +198,7 @@ module SearchEndpointTests =
                         {
                             anyCriteria with
                                 Dates = {
-                                    Preset = "LastMonth"
+                                    Preset = DatePreset.LastMonth
                                     From = None
                                     To = None
                                 }
@@ -255,8 +256,8 @@ module SearchEndpointTests =
 
             testAsync "tag matches a tag or a categorisation" {
                 use app = newApp ()
-                let! groceries = Seed.tag app.Client "Groceries" "Expense"
-                let! fuel = Seed.tag app.Client "Fuel" "Expense"
+                let! groceries = Seed.tag app.Client "Groceries" TagKind.Expense
+                let! fuel = Seed.tag app.Client "Fuel" TagKind.Expense
 
                 do!
                     create app.Client {
@@ -334,26 +335,28 @@ module SearchEndpointTests =
                 let matching direction minimum maximum =
                     searchSorted app.Client (amount direction minimum maximum)
 
-                let! debits = matching "Debit" (Some 50m) (Some 200m)
+                let! debits = matching Direction.Debit (Some 50m) (Some 200m)
                 Expect.equal debits [ "-120"; "-50" ] "debits of 50 to 200"
 
-                let! credits = matching "Credit" None None
+                let! credits = matching Direction.Credit None None
                 Expect.equal credits [ "12.34"; "300"; "50" ] "credits"
 
-                let! large = matching "Any" (Some 100m) None
+                let! large = matching Direction.Any (Some 100m) None
                 Expect.equal large [ "-120"; "-300"; "300" ] "at least 100"
 
-                let! small = matching "Any" None (Some 50m)
+                let! small = matching Direction.Any None (Some 50m)
 
                 Expect.equal
                     small
                     [ "-50"; "0"; "12.34"; "50" ]
                     "at most 50, including zero"
 
-                let! exact = matching "Credit" (Some 12.34m) (Some 12.34m)
+                let! exact =
+                    matching Direction.Credit (Some 12.34m) (Some 12.34m)
+
                 Expect.equal exact [ "12.34" ] "equal bounds"
 
-                let! debitsWithZero = matching "Debit" None (Some 0m)
+                let! debitsWithZero = matching Direction.Debit None (Some 0m)
                 Expect.isEmpty debitsWithZero "zero is not a debit"
             }
 
@@ -372,7 +375,7 @@ module SearchEndpointTests =
 
                 let! matches =
                     search app.Client {
-                        amount "Debit" None None with
+                        amount Direction.Debit None None with
                             Text = "countdown"
                     }
 
@@ -441,7 +444,10 @@ module SearchEndpointTests =
                 use app = newApp ()
 
                 let! invalid =
-                    post app.Client (amount "Any" (Some 2m) (Some 1m)) None
+                    post
+                        app.Client
+                        (amount Direction.Any (Some 2m) (Some 1m))
+                        None
 
                 Expect.equal
                     invalid.StatusCode

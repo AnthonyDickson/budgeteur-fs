@@ -104,8 +104,7 @@ module Cursor =
 
 /// <summary>The dates criterion.</summary>
 type SearchDatesRequest = {
-    [<SchemaHint.Enum(typeof<DatePreset>)>]
-    Preset : string
+    Preset : DatePreset
 
     /// <summary>The first day, inclusive. Custom dates only.</summary>
     From : DateOnly option
@@ -137,8 +136,7 @@ type SearchTagRequest = {
 type SearchAmountRequest = {
     /// <summary><c>Credit</c> is a positive amount and <c>Debit</c> a negative
     /// one.</summary>
-    [<SchemaHint.Enum(typeof<Direction>)>]
-    Direction : string
+    Direction : Direction
 
     /// <summary>The smallest absolute amount, inclusive.</summary>
     [<SchemaHint.Decimal(NonNegative = true)>]
@@ -192,25 +190,6 @@ module TransactionSearch =
         else
             RulePattern.create value |> Result.map Some
 
-    let private parsePreset (value : string) =
-        match value with
-        | "AnyTime" -> Ok DatePreset.AnyTime
-        | "ThisMonth" -> Ok DatePreset.ThisMonth
-        | "LastMonth" -> Ok DatePreset.LastMonth
-        | "ThisYear" -> Ok DatePreset.ThisYear
-        | "LastYear" -> Ok DatePreset.LastYear
-        | "ThisFinancialYear" -> Ok DatePreset.ThisFinancialYear
-        | "LastFinancialYear" -> Ok DatePreset.LastFinancialYear
-        | "Custom" -> Ok DatePreset.Custom
-        | other ->
-            Error (
-                ValidationFailed
-                    $"\"{other}\" is not a valid date preset, expecting one \
-                    of \"AnyTime\", \"ThisMonth\", \"LastMonth\", \
-                    \"ThisYear\", \"LastYear\", \"ThisFinancialYear\", \
-                    \"LastFinancialYear\", or \"Custom\"."
-            )
-
     /// <summary>The first and last days of a preset other than custom, from
     /// the client's today. "Last" is the period before the one containing
     /// today.</summary>
@@ -236,9 +215,7 @@ module TransactionSearch =
 
     let private dates (today : DateOnly) (req : SearchDatesRequest) =
         result {
-            let! preset = parsePreset req.Preset
-
-            match preset, req.From, req.To with
+            match req.Preset, req.From, req.To with
             | DatePreset.Custom, Some from, Some ``to`` when from > ``to`` ->
                 return!
                     Error (
@@ -246,7 +223,7 @@ module TransactionSearch =
                             "The first day must be on or before the last day"
                     )
             | DatePreset.Custom, from, ``to`` -> return from, ``to``
-            | _, None, None -> return resolve today preset
+            | _, None, None -> return resolve today req.Preset
             | _ ->
                 return!
                     Error (
@@ -308,18 +285,6 @@ module TransactionSearch =
             req.State
             req.Id
 
-    let private direction (value : string) =
-        match value with
-        | "Any" -> Ok Direction.Any
-        | "Credit" -> Ok Direction.Credit
-        | "Debit" -> Ok Direction.Debit
-        | other ->
-            Error (
-                ValidationFailed
-                    $"\"{other}\" is not a valid direction, expecting one of \
-                    \"Any\", \"Credit\", or \"Debit\"."
-            )
-
     /// <summary>A size is money: non-negative, with at most two decimal
     /// places.</summary>
     let private size (name : string) (value : decimal) =
@@ -360,7 +325,6 @@ module TransactionSearch =
             and! from, ``to`` = dates req.Today req.Criteria.Dates
             and! account = account req.Criteria.Account
             and! tag = tag req.Criteria.Tag
-            and! direction = direction req.Criteria.Amount.Direction
             and! minimum, maximum = sizes req.Criteria.Amount
             and! cursor = req.Cursor |> Option.traverseResult Cursor.parse
 
@@ -370,7 +334,7 @@ module TransactionSearch =
                 To = ``to``
                 Account = account
                 Tag = tag
-                Direction = direction
+                Direction = req.Criteria.Amount.Direction
                 Minimum = minimum
                 Maximum = maximum
             }

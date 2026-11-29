@@ -44,9 +44,9 @@ When no native attribute fits, use the `SchemaHint` attributes in
 `Shared/OpenApi.fs`:
 
 - **Enums from F# unions.** A string field holding a union case name is
-  documented as an enum of the union's case names. This relies on case names
-  matching the serialised strings; if one ever diverges, document a dedicated
-  union whose names match, or fall back to a pattern.
+  documented as an enum of the union's case names. Only the rule target and the
+  search criteria use it, because their unions have fields. A union whose cases
+  have none is the field's type instead (see [unions](#unions)).
 - **Non-negative money.** Marks a decimal field whose domain forbids negative
   values (balances, totals). Signed values (transaction amounts, net worth,
   working capital) need no attribute.
@@ -54,6 +54,14 @@ When no native attribute fits, use the `SchemaHint` attributes in
 Hints describe the document only; they do not validate requests. Domain
 invariants remain the source of truth, so keep hints in step when a rule
 changes.
+
+## Unions
+
+A DTO field whose type is a union is documented by Oxpecker.OpenApi's union
+transformer in the shape `System.Text.Json` gives it: a union whose cases have
+no fields is a string enum of the case names. Each union is one shared
+component, described by the union's XML doc comment; the field's own comment is
+written beside the reference.
 
 ## Security
 
@@ -78,15 +86,11 @@ client changes.
 
 Replace the custom transformers when one of these covers the same ground:
 
-- **Union fields in DTOs.** Oxpecker.OpenApi's union transformer is registered
-  and documents a union in the shape `System.Text.Json` serialises it, so a
-  fieldless union field could replace the enum hint. It does not unwrap
-  single-case wrapper types.
 - **FSharp.Data.JsonSchema.OpenApi** documents multi-case unions as `anyOf` and
   fieldless unions as enums, but does not unwrap single-case refined types and
   does not carry `DataAnnotations`.
 - **Giraffe.OpenApi** maps fieldless unions to a camelCase string enum.
-- **Refined types as DTO fields.** DTOs hold primitives only. If a refined type
+- **Refined types as DTO fields.** DTOs hold no refined types. If a refined type
   is ever used directly as a field type, add a transformer that unwraps it to
   its primitive plus constraints.
 - **`JsonSchemaExporterOptions.TransformSchemaNode`** is the lower-level hook,

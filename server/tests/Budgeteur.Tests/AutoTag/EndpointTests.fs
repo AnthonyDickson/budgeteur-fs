@@ -4,8 +4,11 @@ module EndpointTests =
     open System
     open System.Net
     open System.Net.Http
+    open System.Text.Json.Nodes
     open Expecto
 
+    open Budgeteur.Domain.Categorisation
+    open Budgeteur.Domain.Tag
     open Budgeteur.Feature.AutoTag
     open Budgeteur.Feature.Rule
     open Budgeteur.Feature.Transaction
@@ -65,11 +68,11 @@ module EndpointTests =
     let private createUntagged (client : HttpClient) description =
         create client (untagged description)
 
-    let private run (client : HttpClient) (action : string) =
+    let private run (client : HttpClient) (action : AutoTagAction) =
         TestHttp.postJson client RunAutoTag.Path { Action = action }
         |> Async.AwaitTask
 
-    let private runOk (client : HttpClient) (action : string) =
+    let private runOk (client : HttpClient) (action : AutoTagAction) =
         async {
             let! response = run client action
 
@@ -100,11 +103,11 @@ module EndpointTests =
             testCaseAsync "TagUntagged gives a matching transaction a rule tag"
             <| async {
                 use app = newApp ()
-                let! groceries = Seed.tag app.Client "Groceries" "Expense"
+                let! groceries = Seed.tag app.Client "Groceries" TagKind.Expense
                 do! createRule app.Client "COUNTDOWN" groceries
                 let! id = createUntagged app.Client "PAY Countdown Ponsonby"
 
-                let! counts = runOk app.Client "TagUntagged"
+                let! counts = runOk app.Client AutoTagAction.TagUntagged
 
                 Expect.equal
                     counts
@@ -115,14 +118,14 @@ module EndpointTests =
 
                 Expect.equal
                     tag
-                    (Some { Id = groceries; Source = "Rule" })
+                    (Some { Id = groceries; Source = Source.Rule })
                     "the transaction should have the rule's tag"
             }
 
             testCaseAsync "a run leaves transfers untagged"
             <| async {
                 use app = newApp ()
-                let! savings = Seed.tag app.Client "Savings" "Expense"
+                let! savings = Seed.tag app.Client "Savings" TagKind.Expense
                 do! createRule app.Client "SAVINGS" savings
 
                 let! id =
@@ -131,7 +134,7 @@ module EndpointTests =
                             IsTransfer = true
                     }
 
-                let! counts = runOk app.Client "Retag"
+                let! counts = runOk app.Client AutoTagAction.Retag
 
                 Expect.equal
                     counts
@@ -147,12 +150,12 @@ module EndpointTests =
                 use app = newApp ()
                 use otherUser = app.ClientForUser "other-user"
 
-                let! groceries = Seed.tag app.Client "Groceries" "Expense"
+                let! groceries = Seed.tag app.Client "Groceries" TagKind.Expense
                 do! createRule app.Client "COUNTDOWN" groceries
                 let! othersId = createUntagged otherUser "Countdown"
 
-                let! ownRun = runOk app.Client "Retag"
-                let! othersRun = runOk otherUser "Retag"
+                let! ownRun = runOk app.Client AutoTagAction.Retag
+                let! othersRun = runOk otherUser AutoTagAction.Retag
 
                 let none : RunAutoTagResponse = {
                     Tagged = 0
@@ -233,7 +236,12 @@ module EndpointTests =
             testCaseAsync "an unknown action is a bad request"
             <| async {
                 use app = newApp ()
-                let! response = run app.Client "TagEverything"
+                let body = JsonObject ()
+                body["action"] <- JsonValue.Create "TagEverything"
+
+                let! response =
+                    TestHttp.postJson app.Client RunAutoTag.Path body
+                    |> Async.AwaitTask
 
                 Expect.equal
                     response.StatusCode

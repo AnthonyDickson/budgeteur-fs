@@ -30,12 +30,10 @@ type CreateBalanceSheetItemRequest = {
 
     /// <summary>Whether the item is an asset or a liability. Fixed at
     /// creation.</summary>
-    [<SchemaHint.Enum(typeof<Side>)>]
-    Side : string
+    Side : Side
 
     /// <summary>Whether the item is current or non-current.</summary>
-    [<SchemaHint.Enum(typeof<Term>)>]
-    Term : string
+    Term : Term
 
     /// <summary>The positive magnitude of the item's first value. Direction is
     /// implied by Side.</summary>
@@ -56,8 +54,7 @@ type UpdateBalanceSheetItemRequest = {
     Name : string
 
     /// <summary>Whether the item is current or non-current.</summary>
-    [<SchemaHint.Enum(typeof<Term>)>]
-    Term : string
+    Term : Term
 
 }
 
@@ -96,15 +93,13 @@ module ItemRequest =
         : Result<BalanceSheetItem * ItemObservation, DomainError> =
         validation {
             let! name = ItemName.create req.Name
-            and! side = Side.parse req.Side |> Result.mapError ValidationFailed
-            and! term = Term.parse req.Term |> Result.mapError ValidationFailed
             and! first = observation now req.Value req.AsOf
 
             let item : BalanceSheetItem = {
                 Id = id
                 Name = name
-                Side = side
-                Term = term
+                Side = req.Side
+                Term = req.Term
                 ClosedOn = None
             }
 
@@ -120,12 +115,11 @@ module ItemRequest =
         : Result<BalanceSheetItem, DomainError> =
         validation {
             let! name = ItemName.create req.Name
-            and! term = Term.parse req.Term |> Result.mapError ValidationFailed
 
             return {
                 existing with
                     Name = name
-                    Term = term
+                    Term = req.Term
             }
         }
         |> DomainError.joinValidationErrors

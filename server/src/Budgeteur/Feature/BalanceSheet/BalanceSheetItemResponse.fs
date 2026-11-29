@@ -19,12 +19,10 @@ type BalanceSheetItemResponse = {
     Name : string
 
     /// <summary>Whether the item is an asset or a liability.</summary>
-    [<SchemaHint.Enum(typeof<Side>)>]
-    Side : string
+    Side : Side
 
     /// <summary>Whether the item is current or non-current.</summary>
-    [<SchemaHint.Enum(typeof<Term>)>]
-    Term : string
+    Term : Term
 
     /// <summary>The positive magnitude of the item's current value: its latest
     /// observation. Direction is implied by Side.</summary>
@@ -43,8 +41,8 @@ module BalanceSheetItemResponse =
     let fromDomain (item : ItemValue) : BalanceSheetItemResponse = {
         Id = item.Item.Id
         Name = ItemName.value item.Item.Name
-        Side = Side.toString item.Item.Side
-        Term = Term.toString item.Item.Term
+        Side = item.Item.Side
+        Term = item.Item.Term
         Value = Value.value item.Current.Value
         AsOf = item.Current.AsOf
         ClosedOn = item.Item.ClosedOn

@@ -7,6 +7,8 @@ module EndpointTests =
     open Expecto
     open Microsoft.Data.Sqlite
 
+    open Budgeteur.Domain.Categorisation
+    open Budgeteur.Domain.Tag
     open Budgeteur.Feature.AutoTag
     open Budgeteur.Feature.QuickTag
     open Budgeteur.Feature.Rule
@@ -179,7 +181,7 @@ module EndpointTests =
         async {
             let! response =
                 TestHttp.postJson client RunAutoTag.Path {
-                    Action = "TagUntagged"
+                    Action = AutoTagAction.TagUntagged
                 }
                 |> Async.AwaitTask
 
@@ -194,7 +196,7 @@ module EndpointTests =
                 "quick tagging sets a manual tag, replacing a dismissal"
             <| async {
                 use app = newApp ()
-                let! groceries = Seed.tag app.Client "Groceries" "Expense"
+                let! groceries = Seed.tag app.Client "Groceries" TagKind.Expense
                 let! id = create app.Client (untagged "Countdown")
 
                 let! response = quickTag app.Client id groceries
@@ -211,7 +213,10 @@ module EndpointTests =
 
                 Expect.equal
                     tag
-                    (Some { Id = groceries; Source = "Manual" })
+                    (Some {
+                        Id = groceries
+                        Source = Source.Manual
+                    })
                     "the tag should be manual"
 
                 let! response = dismiss app.Client id
@@ -229,14 +234,17 @@ module EndpointTests =
 
                 Expect.equal
                     tag
-                    (Some { Id = groceries; Source = "Manual" })
+                    (Some {
+                        Id = groceries
+                        Source = Source.Manual
+                    })
                     "a tag should replace the dismissal"
             }
 
             testCaseAsync "rules never tag a dismissed transaction"
             <| async {
                 use app = newApp ()
-                let! groceries = Seed.tag app.Client "Groceries" "Expense"
+                let! groceries = Seed.tag app.Client "Groceries" TagKind.Expense
                 do! createRule app.Client "COUNTDOWN" groceries
                 let! id = create app.Client (untagged "Countdown")
 
@@ -263,12 +271,12 @@ module EndpointTests =
             testCaseAsync "another user's transaction is not found"
             <| async {
                 use app = newApp ()
-                let! groceries = Seed.tag app.Client "Groceries" "Expense"
+                let! groceries = Seed.tag app.Client "Groceries" TagKind.Expense
                 do! createRule app.Client "COUNTDOWN" groceries
                 let! id = create app.Client (untagged "Countdown")
 
                 let other = app.ClientForUser "other-user"
-                let! otherTag = Seed.tag other "Dining" "Expense"
+                let! otherTag = Seed.tag other "Dining" TagKind.Expense
 
                 let! response = quickTag other id otherTag
                 expectStatus HttpStatusCode.NotFound "tagging is 404" response
@@ -297,7 +305,7 @@ module EndpointTests =
                 let! id = create app.Client (untagged "Countdown")
 
                 let other = app.ClientForUser "other-user"
-                let! otherTag = Seed.tag other "Dining" "Expense"
+                let! otherTag = Seed.tag other "Dining" TagKind.Expense
 
                 let! response = quickTag app.Client id otherTag
                 expectStatus HttpStatusCode.BadRequest "another user's" response
@@ -312,7 +320,7 @@ module EndpointTests =
             testCaseAsync "quick tagging a transfer replaces it"
             <| async {
                 use app = newApp ()
-                let! groceries = Seed.tag app.Client "Groceries" "Expense"
+                let! groceries = Seed.tag app.Client "Groceries" TagKind.Expense
 
                 let! id =
                     create app.Client {
@@ -338,7 +346,10 @@ module EndpointTests =
 
                 Expect.equal
                     transaction.Tag
-                    (Some { Id = groceries; Source = "Manual" })
+                    (Some {
+                        Id = groceries
+                        Source = Source.Manual
+                    })
                     "the tag should be manual"
             }
 
@@ -346,7 +357,7 @@ module EndpointTests =
                 "marking a transfer takes a transaction out of the queue"
             <| async {
                 use app = newApp ()
-                let! groceries = Seed.tag app.Client "Groceries" "Expense"
+                let! groceries = Seed.tag app.Client "Groceries" TagKind.Expense
 
                 let! id =
                     create app.Client {
@@ -389,7 +400,7 @@ module EndpointTests =
                 "the queue is the user's untagged transactions, newest first"
             <| async {
                 use app = newApp ()
-                let! groceries = Seed.tag app.Client "Groceries" "Expense"
+                let! groceries = Seed.tag app.Client "Groceries" TagKind.Expense
 
                 let! older =
                     create app.Client (onDate "Older" (DateOnly (2026, 9, 1)))
@@ -486,7 +497,7 @@ module EndpointTests =
                 "the queue suggests from the current rules, counts, and filters"
             <| async {
                 use app = newApp ()
-                let! groceries = Seed.tag app.Client "Groceries" "Expense"
+                let! groceries = Seed.tag app.Client "Groceries" TagKind.Expense
                 do! createRule app.Client "COUNTDOWN" groceries
                 let! savings = createTransferRule app.Client "TO SAVINGS"
                 let! _ = createTransferRule app.Client "ASB CARD"
@@ -569,7 +580,7 @@ module EndpointTests =
             testCaseAsync "the queue filter is validated as for rules"
             <| async {
                 use app = newApp ()
-                let! groceries = Seed.tag app.Client "Groceries" "Expense"
+                let! groceries = Seed.tag app.Client "Groceries" TagKind.Expense
 
                 for query in
                     [
@@ -592,7 +603,7 @@ module EndpointTests =
             testCaseAsync "a choice flagged as the suggestion is accepted"
             <| async {
                 use app = newApp ()
-                let! groceries = Seed.tag app.Client "Groceries" "Expense"
+                let! groceries = Seed.tag app.Client "Groceries" TagKind.Expense
                 let! tagged = create app.Client (untagged "Countdown")
                 let! transfer = create app.Client (untagged "To savings")
 
@@ -643,7 +654,7 @@ module EndpointTests =
                 "approval accepts the listed transactions still queued"
             <| async {
                 use app = newApp ()
-                let! groceries = Seed.tag app.Client "Groceries" "Expense"
+                let! groceries = Seed.tag app.Client "Groceries" TagKind.Expense
                 let! first = create app.Client (untagged "To savings 1")
                 let! second = create app.Client (untagged "To savings 2")
                 let! tagged = create app.Client (untagged "To savings 3")
@@ -693,7 +704,7 @@ module EndpointTests =
                 let! id = create app.Client (untagged "To savings")
                 let other = app.ClientForUser "other-user"
                 let! otherId = create other (untagged "Another user's")
-                let! otherTag = Seed.tag other "Dining" "Expense"
+                let! otherTag = Seed.tag other "Dining" TagKind.Expense
 
                 let! response =
                     approve app.Client "Transfer" None [ id; otherId ]

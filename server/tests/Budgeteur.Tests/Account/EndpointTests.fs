@@ -6,6 +6,7 @@ module EndpointTests =
     open System.Net.Http
     open Expecto
 
+    open Budgeteur.Domain.Term
     open Budgeteur.Feature.Account
     open Budgeteur.Feature.Transaction
     open Budgeteur.Shared.Clock
@@ -20,7 +21,7 @@ module EndpointTests =
         {
             Name = name
             Number = number
-            Term = "Current"
+            Term = Term.Current
             Balance = None
         }
         : CreateAccount.CreateAccountRequest
@@ -29,7 +30,7 @@ module EndpointTests =
         {
             Name = name
             Number = number
-            Term = "Current"
+            Term = Term.Current
         }
         : UpdateAccount.UpdateAccountRequest
 

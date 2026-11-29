@@ -34,12 +34,11 @@ module AccountRequest =
         (id : Guid)
         (name : string)
         (number : string option)
-        (term : string)
+        (term : Term)
         : Validation<Account, DomainError> =
         validation {
             let! name = AccountName.create name
             and! number = parseNumber number
-            and! term = Term.parse term |> Result.mapError ValidationFailed
 
             return {
                 Id = id

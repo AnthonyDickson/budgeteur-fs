@@ -14,16 +14,6 @@ type AutoTagAction =
     /// <summary>Recompute every transaction without a manual tag.</summary>
     | Retag
 
-module AutoTagAction =
-    let parse string =
-        match string with
-        | "TagUntagged" -> Ok TagUntagged
-        | "Retag" -> Ok Retag
-        | other ->
-            Error
-                $"\"{other}\" is not a valid value for AutoTagAction, \
-                expecting one of \"TagUntagged\" or \"Retag\"."
-
 /// <summary>A transaction a run may tag: its description and current
 /// categorisation.</summary>
 type Candidate = {

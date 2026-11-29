@@ -6,6 +6,8 @@ module EndpointTests =
     open System.Net.Http
     open Expecto
 
+    open Budgeteur.Domain.Side
+    open Budgeteur.Domain.Term
     open Budgeteur.Feature.Account
     open Budgeteur.Feature.BalanceSheet
     open Budgeteur.Shared.Clock
@@ -15,8 +17,8 @@ module EndpointTests =
     /// server-owned-id contract.
     let private request
         (name : string)
-        (side : string)
-        (term : string)
+        (side : Side)
+        (term : Term)
         (value : decimal)
         : CreateBalanceSheetItemRequest = {
         Name = name
@@ -28,7 +30,7 @@ module EndpointTests =
 
     let private details
         (name : string)
-        (term : string)
+        (term : Term)
         : UpdateBalanceSheetItemRequest = { Name = name; Term = term }
 
     let private observation
@@ -164,20 +166,24 @@ module EndpointTests =
     let private createOneOfEachSideAndTerm (client : HttpClient) : Async<unit> =
         async {
             let! _ =
-                createItem client (request "Chequing" "Asset" "Current" 2000m)
-
-            let! _ =
-                createItem client (request "House" "Asset" "NonCurrent" 400000m)
+                createItem
+                    client
+                    (request "Chequing" Side.Asset Term.Current 2000m)
 
             let! _ =
                 createItem
                     client
-                    (request "Credit card" "Liability" "Current" 1500m)
+                    (request "House" Side.Asset Term.NonCurrent 400000m)
 
             let! _ =
                 createItem
                     client
-                    (request "Mortgage" "Liability" "NonCurrent" 300000m)
+                    (request "Credit card" Side.Liability Term.Current 1500m)
+
+            let! _ =
+                createItem
+                    client
+                    (request "Mortgage" Side.Liability Term.NonCurrent 300000m)
 
             return ()
         }
@@ -194,7 +200,7 @@ module EndpointTests =
                 let! id =
                     createItem
                         app.Client
-                        (request "Chequing" "Asset" "Current" 2000m)
+                        (request "Chequing" Side.Asset Term.Current 2000m)
 
                 // Then: the owner sees the sheet and the item.
                 let! ownedSheet = getSheet app.Client
@@ -388,8 +394,8 @@ module EndpointTests =
                      |> List.map (fun line ->
                          line.Id, line.Side, line.Balance, line.AsOf))
                     [
-                        card, "Liability", 400m, DateOnly (2026, 3, 2)
-                        everyday, "Asset", 1000m, DateOnly (2026, 3, 1)
+                        card, Side.Liability, 400m, DateOnly (2026, 3, 2)
+                        everyday, Side.Asset, 1000m, DateOnly (2026, 3, 1)
                     ]
                     "the accounts with a known balance are lines, by name"
 
@@ -438,14 +444,14 @@ module EndpointTests =
                 let! existing =
                     createItem
                         app.Client
-                        (request "Chequing" "Asset" "Current" 2000m)
+                        (request "Chequing" Side.Asset Term.Current 2000m)
 
                 // When: an identical item is created.
                 let! duplicate =
                     TestHttp.postJson
                         app.Client
                         CreateBalanceSheetItem.Path
-                        (request "Chequing" "Asset" "Current" 999m)
+                        (request "Chequing" Side.Asset Term.Current 999m)
                     |> Async.AwaitTask
 
                 // Then: the conflict is reported as a validation failure, not a
@@ -460,7 +466,7 @@ module EndpointTests =
                     TestHttp.postJson
                         app.Client
                         CreateBalanceSheetItem.Path
-                        (request "Chequing" "Asset" "NonCurrent" 999m)
+                        (request "Chequing" Side.Asset Term.NonCurrent 999m)
                     |> Async.AwaitTask
 
                 // Then: it is a different item.
@@ -474,7 +480,7 @@ module EndpointTests =
                     TestHttp.putJson
                         app.Client
                         (TestHttp.itemPath UpdateBalanceSheetItem.Path existing)
-                        (details "Chequing" "NonCurrent")
+                        (details "Chequing" Term.NonCurrent)
                     |> Async.AwaitTask
 
                 Expect.equal
@@ -487,7 +493,7 @@ module EndpointTests =
                     TestHttp.putJson
                         app.Client
                         (TestHttp.itemPath UpdateBalanceSheetItem.Path existing)
-                        (details "Chequing" "Current")
+                        (details "Chequing" Term.Current)
                     |> Async.AwaitTask
 
                 Expect.equal
@@ -504,7 +510,7 @@ module EndpointTests =
                 let! id =
                     createItem
                         app.Client
-                        (request "Chequing" "Asset" "Current" 2000m)
+                        (request "Chequing" Side.Asset Term.Current 2000m)
 
                 // When: the item is deleted.
                 let! deleted = deleteItem app.Client id
@@ -554,7 +560,7 @@ module EndpointTests =
                     TestHttp.postJson
                         app.Client
                         CreateBalanceSheetItem.Path
-                        (request "Chequing" "Asset" "Current" -1m)
+                        (request "Chequing" Side.Asset Term.Current -1m)
                     |> Async.AwaitTask
 
                 Expect.equal
@@ -585,7 +591,7 @@ module EndpointTests =
                 let! id =
                     createItem
                         app.Client
-                        (request "House" "Asset" "NonCurrent" 2000m)
+                        (request "House" Side.Asset Term.NonCurrent 2000m)
 
                 let! first = currentValue app.Client id
 
@@ -643,7 +649,7 @@ module EndpointTests =
 
                 // When: the item's details change.
                 let! updated =
-                    updateItem app.Client id (details "Home" "NonCurrent")
+                    updateItem app.Client id (details "Home" Term.NonCurrent)
 
                 Expect.equal updated HttpStatusCode.OK "update is 200"
 
@@ -706,7 +712,7 @@ module EndpointTests =
                 let! id =
                     createItem
                         app.Client
-                        (request "House" "Asset" "NonCurrent" 2000m)
+                        (request "House" Side.Asset Term.NonCurrent 2000m)
 
                 let! _ =
                     recordValue
@@ -800,7 +806,7 @@ module EndpointTests =
                 // Given: an item dated the day after the server's UTC date,
                 // which a client ahead of UTC may call today.
                 let tomorrow = {
-                    request "Chequing" "Asset" "Current" 2000m with
+                    request "Chequing" Side.Asset Term.Current 2000m with
                         AsOf = DateOnly (2026, 3, 9)
                 }
 
