@@ -55,12 +55,10 @@ module TransactionResponse =
         (categorisation : Categorisation option)
         (accountName : string option)
         : TransactionResponse = {
-        Id = t.Id
+        ...t
         Amount = Money.value t.Amount
         Description = TransactionDescription.value t.Description
-        Date = t.Date
         IsTransfer = Categorisation.isTransfer categorisation
-        AccountId = t.AccountId
         AccountName = accountName
         Tag =
             match categorisation with

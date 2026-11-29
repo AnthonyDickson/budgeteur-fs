@@ -120,10 +120,8 @@ module Import =
 
                 {
                     Transaction = {
+                        ...row
                         Id = newId ()
-                        Amount = row.Amount
-                        Description = row.Description
-                        Date = row.Date
                         AccountId =
                             Map.tryFind statement.Account.Number accountIds
                     }

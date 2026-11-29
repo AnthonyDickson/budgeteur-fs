@@ -69,21 +69,16 @@ module AccountResponse =
         let account = accountBalance.Account
 
         {
-            Id = account.Id
+            ...account
             Name = AccountName.value account.Name
             Number = account.Number |> Option.map AccountNumber.value
-            Term = account.Term
             Balance =
                 accountBalance.Current
                 |> Option.map (fun observation -> {
+                    ...observation
                     Balance = Money.value observation.Balance
-                    AsOf = observation.AsOf
                 })
-            ClosedOn = account.ClosedOn
             TransactionsAfterClose =
                 details.TransactionsAfterClose
-                |> Option.map (fun summary -> {
-                    Count = summary.Count
-                    Latest = summary.Latest
-                })
+                |> Option.map (fun summary -> { ...summary })
         }

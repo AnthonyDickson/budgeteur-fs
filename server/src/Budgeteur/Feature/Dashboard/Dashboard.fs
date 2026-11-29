@@ -480,12 +480,10 @@ module Dashboard =
                 |> Option.filter hasLines
 
             {
+                ...statement
                 Month = month
                 ClosingDate = closing
                 Complete = ReportingPeriod.isComplete periods.Today month
-                Income = statement.Income
-                Expenses = statement.Expenses
-                NetIncome = statement.NetIncome
                 NetWorth = sheet |> Option.map BalanceSheet.netWorth
                 WorkingCapital =
                     sheet |> Option.map BalanceSheet.workingCapital

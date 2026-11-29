@@ -129,7 +129,10 @@ types. A union is serialised in `System.Text.Json`'s shape (a case without
 fields is its name), so JSON encoding and OpenAPI schema generation need no
 custom code per type, and a request naming an unknown case fails to decode with
 a `400`. A read whose criteria are structured, such as a search, takes them as a
-body with the `QUERY` method.
+body with the `QUERY` method. A response mapping spreads the domain record (F#
+record spread) and states only the fields that differ, so a renamed or retyped
+domain field is a compile error rather than a silent change; the codecs map row
+columns field by field.
 
 ### JSON
 

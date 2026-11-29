@@ -266,10 +266,7 @@ module ImportStatements =
 
                 do!
                     Json.write ctx {
-                        Imported = counts.Imported
-                        SkippedDuplicates = counts.SkippedDuplicates
-                        Transfers = counts.Transfers
-                        TaggedByRules = counts.TaggedByRules
+                        ...counts
                         AccountsCreated =
                             created
                             |> List.map (fun account -> {

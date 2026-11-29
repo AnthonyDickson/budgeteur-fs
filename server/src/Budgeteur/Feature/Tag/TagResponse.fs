@@ -20,8 +20,6 @@ type TagResponse = {
 
 module TagResponse =
     let fromDomain (tag : Tag) : TagResponse = {
-        Id = tag.Id
+        ...tag
         Name = TagName.value tag.Name
-        Color = tag.Color
-        Kind = tag.Kind
     }

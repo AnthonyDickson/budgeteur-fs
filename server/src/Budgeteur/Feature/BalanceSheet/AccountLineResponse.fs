@@ -6,9 +6,9 @@ open Budgeteur.Domain.Side
 open Budgeteur.Domain.Term
 open Budgeteur.Shared.OpenApi
 
-/// <summary>An account with a known balance, as a balance sheet line. Its side
-/// follows the sign of its current balance.</summary>
-type AccountLineResponse = {
+/// <summary>The fields every account entry on the balance sheet
+/// starts with.</summary>
+type AccountFieldsResponse = {
     /// <summary>The account's id.</summary>
     Id : Guid
 
@@ -19,12 +19,18 @@ type AccountLineResponse = {
     /// any.</summary>
     Number : string option
 
+    /// <summary>Whether the account is current or non-current.</summary>
+    Term : Term
+}
+
+/// <summary>An account with a known balance, as a balance sheet line. Its side
+/// follows the sign of its current balance.</summary>
+type AccountLineResponse = {
+    ...AccountFieldsResponse
+
     /// <summary>Asset when the balance is zero or more, liability when it is
     /// negative.</summary>
     Side : Side
-
-    /// <summary>Whether the account is current or non-current.</summary>
-    Term : Term
 
     /// <summary>The magnitude of the current balance. Direction is implied by
     /// Side.</summary>
@@ -37,20 +43,7 @@ type AccountLineResponse = {
 
 /// <summary>An account whose balance is unknown: it has no observations. It is
 /// left out of the totals.</summary>
-type UnknownBalanceResponse = {
-    /// <summary>The account's id.</summary>
-    Id : Guid
-
-    /// <summary>The user's alias for the account.</summary>
-    Name : string
-
-    /// <summary>The number statements identify the account by, if
-    /// any.</summary>
-    Number : string option
-
-    /// <summary>Whether the account is current or non-current.</summary>
-    Term : Term
-}
+type UnknownBalanceResponse = { ...AccountFieldsResponse }
 
 /// <summary>A closed account's transactions after its close date.</summary>
 type TransactionsAfterCloseResponse = {
@@ -63,18 +56,7 @@ type TransactionsAfterCloseResponse = {
 
 /// <summary>A closed account. It is left out of the sheet.</summary>
 type ClosedAccountResponse = {
-    /// <summary>The account's id.</summary>
-    Id : Guid
-
-    /// <summary>The user's alias for the account.</summary>
-    Name : string
-
-    /// <summary>The number statements identify the account by, if
-    /// any.</summary>
-    Number : string option
-
-    /// <summary>Whether the account is current or non-current.</summary>
-    Term : Term
+    ...AccountFieldsResponse
 
     /// <summary>The date the account was closed.</summary>
     ClosedOn : DateOnly
@@ -84,6 +66,15 @@ type ClosedAccountResponse = {
     /// decision 4 in docs/reports.md.</summary>
     TransactionsAfterClose : TransactionsAfterCloseResponse option
 }
+
+module AccountFieldsResponse =
+    open Budgeteur.Domain.Account
+
+    let fromDomain (account : Account) : AccountFieldsResponse = {
+        ...account
+        Name = AccountName.value account.Name
+        Number = account.Number |> Option.map AccountNumber.value
+    }
 
 module AccountLineResponse =
     open Budgeteur.Domain.Account
@@ -97,12 +88,8 @@ module AccountLineResponse =
             let side, balance = BalanceSheet.accountSide current.Balance
 
             {
-                Id = account.Account.Id
-                Name = AccountName.value account.Account.Name
-                Number =
-                    account.Account.Number |> Option.map AccountNumber.value
+                ...AccountFieldsResponse.fromDomain account.Account
                 Side = side
-                Term = account.Account.Term
                 Balance = balance
                 AsOf = current.AsOf
             })
@@ -111,10 +98,7 @@ module UnknownBalanceResponse =
     open Budgeteur.Domain.Account
 
     let fromDomain (account : Account) : UnknownBalanceResponse = {
-        Id = account.Id
-        Name = AccountName.value account.Name
-        Number = account.Number |> Option.map AccountNumber.value
-        Term = account.Term
+        ...AccountFieldsResponse.fromDomain account
     }
 
 module ClosedAccountResponse =
@@ -129,15 +113,9 @@ module ClosedAccountResponse =
         : ClosedAccountResponse option =
         account.ClosedOn
         |> Option.map (fun closedOn -> {
-            Id = account.Id
-            Name = AccountName.value account.Name
-            Number = account.Number |> Option.map AccountNumber.value
-            Term = account.Term
+            ...AccountFieldsResponse.fromDomain account
             ClosedOn = closedOn
             TransactionsAfterClose =
                 TransactionsAfterClose.ofDates transactionDates
-                |> Option.map (fun summary -> {
-                    Count = summary.Count
-                    Latest = summary.Latest
-                })
+                |> Option.map (fun summary -> { ...summary })
         })

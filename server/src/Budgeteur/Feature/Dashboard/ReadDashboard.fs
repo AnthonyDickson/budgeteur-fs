@@ -209,25 +209,15 @@ module DashboardResponse =
             ReportingPeriod.containing Monthly (Period.toDate month.Period)
 
         {
-            Position = {
-                IsEmpty = position.IsEmpty
-                NetWorth = position.NetWorth
-                WorkingCapital = position.WorkingCapital
-                Runway = position.Runway
-                OldestAsOf = position.OldestAsOf
-            }
+            Position = { ...position }
             Month = {
+                ...month
                 Label = ReportingPeriod.label current
                 From = Period.fromDate month.Period
                 To = Period.toDate month.Period
                 Income = figure month.Income
                 Expenses = figure month.Expenses
                 NetIncome = figure month.NetIncome
-                SavingsRate = month.SavingsRate
-                SavingsRateBaseline = month.SavingsRateBaseline
-                SavingsRateChange = month.SavingsRateChange
-                BaselineMonthCount = month.BaselineMonthCount
-                LatestTransaction = month.LatestTransaction
                 IncomeLines =
                     month.IncomeLines |> List.map (line "Untagged income")
                 ExpenseLines =
@@ -236,28 +226,11 @@ module DashboardResponse =
             History =
                 figures.History
                 |> List.map (fun history -> {
+                    ...history
                     Label = ReportingPeriod.label history.Month
                     From = ReportingPeriod.fromDate history.Month
-                    ClosingDate = history.ClosingDate
-                    Complete = history.Complete
-                    Income = history.Income
-                    Expenses = history.Expenses
-                    NetIncome = history.NetIncome
-                    NetWorth = history.NetWorth
-                    WorkingCapital = history.WorkingCapital
                 })
-            Totals =
-                figures.Totals
-                |> Option.map (fun totals -> {
-                    MonthCount = totals.MonthCount
-                    Income = totals.Income
-                    Expenses = totals.Expenses
-                    NetIncome = totals.NetIncome
-                    SavingsRate = totals.SavingsRate
-                    AverageIncome = totals.AverageIncome
-                    AverageExpenses = totals.AverageExpenses
-                    AverageNetIncome = totals.AverageNetIncome
-                })
+            Totals = figures.Totals |> Option.map (fun totals -> { ...totals })
         }
 
 module ReadDashboard =

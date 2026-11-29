@@ -1,6 +1,7 @@
 namespace Budgeteur.Feature.Account
 
 open System
+open System.ComponentModel.DataAnnotations
 
 open Budgeteur.Domain.Account
 open Budgeteur.Domain.Term
@@ -14,6 +15,22 @@ type BalanceEntryRequest = {
     /// <summary>The date the balance is accurate as of. At most one day after
     /// the server's UTC date. Replaces any balance on the same date.</summary>
     AsOf : DateOnly
+}
+
+/// <summary>The details an account is created and updated with.</summary>
+type AccountDetailsRequest = {
+    /// <summary>The user's alias for the account.</summary>
+    [<MinLength(1)>]
+    [<MaxLength(AccountName.MaxLength)>]
+    Name : string
+
+    /// <summary>The number statements identify the account by: an NZ bank
+    /// account number or a masked card number. None, or blank, for an
+    /// account without one.</summary>
+    Number : string option
+
+    /// <summary>Whether the account is current or non-current.</summary>
+    Term : Term
 }
 
 /// <summary>Validation shared by the slice's requests.</summary>
@@ -32,19 +49,17 @@ module AccountRequest =
     /// none), and term.</summary>
     let details
         (id : Guid)
-        (name : string)
-        (number : string option)
-        (term : Term)
+        (request : AccountDetailsRequest)
         : Validation<Account, DomainError> =
         validation {
-            let! name = AccountName.create name
-            and! number = parseNumber number
+            let! name = AccountName.create request.Name
+            and! number = parseNumber request.Number
 
             return {
                 Id = id
                 Number = number
                 Name = name
-                Term = term
+                Term = request.Term
                 ClosedOn = None
             }
         }

@@ -20,31 +20,6 @@ type ItemObservationRequest = {
     AsOf : DateOnly
 }
 
-/// <summary>Payload for creating a balance sheet item with its first value.
-/// The id is generated server-side.</summary>
-type CreateBalanceSheetItemRequest = {
-    /// <summary>A human-readable name, e.g. "House" or "Mortgage".</summary>
-    [<MinLength(1)>]
-    [<MaxLength(ItemName.MaxLength)>]
-    Name : string
-
-    /// <summary>Whether the item is an asset or a liability. Fixed at
-    /// creation.</summary>
-    Side : Side
-
-    /// <summary>Whether the item is current or non-current.</summary>
-    Term : Term
-
-    /// <summary>The positive magnitude of the item's first value. Direction is
-    /// implied by Side.</summary>
-    [<SchemaHint.Decimal(NonNegative = true)>]
-    Value : decimal
-
-    /// <summary>The date the first value is accurate as of. At most one day
-    /// after the server's UTC date.</summary>
-    AsOf : DateOnly
-}
-
 /// <summary>Payload for updating a balance sheet item's details. Its side is
 /// fixed at creation, and its values are observations.</summary>
 type UpdateBalanceSheetItemRequest = {
@@ -55,7 +30,25 @@ type UpdateBalanceSheetItemRequest = {
 
     /// <summary>Whether the item is current or non-current.</summary>
     Term : Term
+}
 
+/// <summary>Payload for creating a balance sheet item with its first value.
+/// The id is generated server-side.</summary>
+type CreateBalanceSheetItemRequest = {
+    ...UpdateBalanceSheetItemRequest
+
+    /// <summary>Whether the item is an asset or a liability. Fixed at
+    /// creation.</summary>
+    Side : Side
+
+    /// <summary>The positive magnitude of the item's first value. Direction is
+    /// implied by Side.</summary>
+    [<SchemaHint.Decimal(NonNegative = true)>]
+    Value : decimal
+
+    /// <summary>The date the first value is accurate as of. At most one day
+    /// after the server's UTC date.</summary>
+    AsOf : DateOnly
 }
 
 /// <summary>Validation shared by the slice's item requests.</summary>
@@ -96,10 +89,9 @@ module ItemRequest =
             and! first = observation now req.Value req.AsOf
 
             let item : BalanceSheetItem = {
+                ...req
                 Id = id
                 Name = name
-                Side = req.Side
-                Term = req.Term
                 ClosedOn = None
             }
 

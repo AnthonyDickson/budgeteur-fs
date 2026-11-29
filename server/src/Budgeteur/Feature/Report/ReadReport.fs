@@ -158,18 +158,16 @@ module ReportResponse =
     }
 
     let private sheet (sheet : BalanceSheet) : ReportSheetResponse =
-        let items =
+        let items : ReportSheetLineResponse list =
             sheet.Items
             |> List.map (fun item -> {
-                Id = item.Item.Id
+                ...item.Item
+                ...item.Current
                 Name = ItemName.value item.Item.Name
-                Side = item.Item.Side
-                Term = item.Item.Term
                 Amount = Value.value item.Current.Value
-                AsOf = item.Current.AsOf
             })
 
-        let accounts =
+        let accounts : ReportSheetLineResponse list =
             sheet.Accounts
             |> List.choose (fun account ->
                 account.Current
@@ -178,12 +176,11 @@ module ReportResponse =
                         BalanceSheet.accountSide current.Balance
 
                     {
-                        Id = account.Account.Id
+                        ...account.Account
+                        ...current
                         Name = AccountName.value account.Account.Name
                         Side = side
-                        Term = account.Account.Term
                         Amount = amount
-                        AsOf = current.AsOf
                     }))
 
         {
@@ -217,24 +214,18 @@ module ReportResponse =
         let statement = report.IncomeStatement
 
         {
+            ...report
+            ...statement
             Frequency = ReportingPeriod.frequency report.Period
             Label = ReportingPeriod.label report.Period
             From = ReportingPeriod.fromDate report.Period
             To = ReportingPeriod.toDate report.Period
-            ClosingDate = report.ClosingDate
-            Complete = report.Complete
-            HasPrevious = report.HasPrevious
-            HasNext = report.HasNext
             Opening = position report.Opening
             Closing = sheet report.Closing
             ChangeInNetWorth = report.Change |> Option.map _.NetWorth
             OtherChanges = report.Change |> Option.map _.OtherChanges
             ChangeInWorkingCapital =
                 report.Change |> Option.map _.WorkingCapital
-            Income = statement.Income
-            Expenses = statement.Expenses
-            NetIncome = statement.NetIncome
-            SavingsRate = report.SavingsRate
             ClosedAccountsWithTransactions =
                 report.ClosedAccountsWithTransactions
                 |> List.map (fun account -> AccountName.value account.Name)

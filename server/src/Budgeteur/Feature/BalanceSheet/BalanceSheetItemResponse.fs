@@ -39,11 +39,8 @@ type BalanceSheetItemResponse = {
 
 module BalanceSheetItemResponse =
     let fromDomain (item : ItemValue) : BalanceSheetItemResponse = {
-        Id = item.Item.Id
+        ...item.Item
+        ...item.Current
         Name = ItemName.value item.Item.Name
-        Side = item.Item.Side
-        Term = item.Item.Term
         Value = Value.value item.Current.Value
-        AsOf = item.Current.AsOf
-        ClosedOn = item.Item.ClosedOn
     }

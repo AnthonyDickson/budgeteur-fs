@@ -3,7 +3,6 @@ namespace Budgeteur.Feature.Account
 module UpdateAccount =
     open System
     open System.Collections.Generic
-    open System.ComponentModel.DataAnnotations
     open System.Threading.Tasks
 
     open FsToolkit.ErrorHandling
@@ -15,7 +14,6 @@ module UpdateAccount =
     open Budgeteur.Data
     open Budgeteur.Data.Db
     open Budgeteur.Domain.Account
-    open Budgeteur.Domain.Term
     open Budgeteur.Shared.ApiError
     open Budgeteur.Shared.Auth
     open Budgeteur.Shared.DomainError
@@ -25,20 +23,7 @@ module UpdateAccount =
 
     /// <summary>Payload for updating an account's details. Balances are
     /// recorded separately.</summary>
-    type UpdateAccountRequest = {
-        /// <summary>The user's alias for the account.</summary>
-        [<MinLength(1)>]
-        [<MaxLength(AccountName.MaxLength)>]
-        Name : string
-
-        /// <summary>The number statements identify the account by: an NZ bank
-        /// account number or a masked card number. None, or blank, for an
-        /// account without one.</summary>
-        Number : string option
-
-        /// <summary>Whether the account is current or non-current.</summary>
-        Term : Term
-    }
+    type UpdateAccountRequest = { ...AccountDetailsRequest }
 
     [<Literal>]
     let Path = "/api/accounts/{%O:guid}"
@@ -87,7 +72,7 @@ module UpdateAccount =
                 let! (req : UpdateAccountRequest) = Json.read ctx
 
                 let! account =
-                    AccountRequest.details id req.Name req.Number req.Term
+                    AccountRequest.details id { ...req }
                     |> DomainError.joinValidationErrors
 
                 do!
